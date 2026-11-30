@@ -4,15 +4,15 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "http://137.131.254.106" }
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://controle-de-horas.arthurmlopes.systems" }
     },
     "preview": {
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "http://137.131.254.106" }
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://controle-de-horas.arthurmlopes.systems" }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "http://137.131.254.106" }
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://controle-de-horas.arthurmlopes.systems" }
     }
   },
   "submit": { "production": {} }

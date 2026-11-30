@@ -15,22 +15,22 @@ jobs:
       - name: Configure SSH
         shell: bash
         env:
-          SSH_KEY: ${{ secrets.OCI_VM_KEY }}
-          SSH_HOST: ${{ secrets.OCI_VM_HOST }}
-          SSH_USER: ${{ secrets.OCI_VM_USER }}
-          SSH_PORT: ${{ secrets.OCI_VM_PORT || '22' }}
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          SSH_HOST: ${{ secrets.VPS_HOST }}
+          SSH_USER: ${{ secrets.VPS_USER }}
+          SSH_PORT: ${{ secrets.VPS_PORT || '22' }}
         run: |
           set -euo pipefail
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/oci_key
-          chmod 600 ~/.ssh/oci_key
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/vps_key
+          chmod 600 ~/.ssh/vps_key
           ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
           cat > ~/.ssh/config <<EOF
           Host controle-horas
             HostName $SSH_HOST
             User $SSH_USER
             Port $SSH_PORT
-            IdentityFile ~/.ssh/oci_key
+            IdentityFile ~/.ssh/vps_key
             IdentitiesOnly yes
           EOF
           chmod 600 ~/.ssh/config

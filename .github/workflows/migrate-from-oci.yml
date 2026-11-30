@@ -1,0 +1,107 @@
+# One-off: copies the production database from the old OCI VM to the
+# Hostinger VPS. Run it once, after the first Hostinger deploy succeeded.
+# It freezes the OCI app (stops nginx and backend there) before dumping, so
+# nothing written after the dump is lost. Delete this workflow, and the
+# OCI_VM_* secrets, once the OCI VM is shut down.
+name: Migrate database from OCI
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "migrate" to replace the Hostinger database with the OCI one'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: inputs.confirm == 'migrate'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Configure SSH
+        shell: bash
+        env:
+          OCI_KEY: ${{ secrets.OCI_VM_KEY }}
+          OCI_HOST: ${{ secrets.OCI_VM_HOST }}
+          OCI_USER: ${{ secrets.OCI_VM_USER }}
+          OCI_PORT: ${{ secrets.OCI_VM_PORT || '22' }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$OCI_KEY" | tr -d '\r' > ~/.ssh/oci_key
+          printf '%s\n' "$VPS_KEY" | tr -d '\r' > ~/.ssh/vps_key
+          chmod 600 ~/.ssh/oci_key ~/.ssh/vps_key
+          ssh-keyscan -p "$OCI_PORT" "$OCI_HOST" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "$VPS_PORT" "$VPS_HOST" >> ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host oci
+            HostName $OCI_HOST
+            User $OCI_USER
+            Port $OCI_PORT
+            IdentityFile ~/.ssh/oci_key
+            IdentitiesOnly yes
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            Port $VPS_PORT
+            IdentityFile ~/.ssh/vps_key
+            IdentitiesOnly yes
+          EOF
+          chmod 600 ~/.ssh/config
+          ssh oci true
+          ssh vps 'test -f ~/controle-horas/docker-compose.prod.yml'
+
+      - name: Freeze OCI and dump
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y postgresql-client
+          ssh oci 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml stop nginx backend'
+          ssh oci 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml exec -T postgres sh -c "pg_dump -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Fc"' > oci.dump
+          pg_restore --list oci.dump > /dev/null
+          ls -l oci.dump
+
+      - name: Store encrypted dump
+        shell: bash
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in oci.dump -out oci.dump.enc -pass env:BACKUP_PASSPHRASE
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oci-final-dump-${{ github.run_id }}
+          path: oci.dump.enc
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Restore on the VPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh vps 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml stop nginx backend'
+          ssh vps 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml exec -T postgres sh -c "pg_restore -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" --clean --if-exists --no-owner --exit-on-error"' < oci.dump
+          ssh vps 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml run --rm backend npm run migrate'
+          ssh vps 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml up -d'
+          for attempt in $(seq 1 24); do
+            if ssh vps 'curl --fail --silent http://127.0.0.1:9180/ready >/dev/null'; then exit 0; fi
+            test "$attempt" -lt 24
+            sleep 5
+          done
+
+      - name: Restart OCI on failure
+        if: failure()
+        shell: bash
+        run: ssh oci 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml start backend nginx' || true
+
+      - name: Remove plaintext dump
+        if: always()
+        run: rm -f oci.dump

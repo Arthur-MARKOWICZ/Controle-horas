@@ -68,22 +68,22 @@ jobs:
       - name: Configure SSH
         shell: bash
         env:
-          SSH_KEY: ${{ secrets.OCI_VM_KEY }}
-          SSH_HOST: ${{ secrets.OCI_VM_HOST }}
-          SSH_USER: ${{ secrets.OCI_VM_USER }}
-          SSH_PORT: ${{ secrets.OCI_VM_PORT || '22' }}
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          SSH_HOST: ${{ secrets.VPS_HOST }}
+          SSH_USER: ${{ secrets.VPS_USER }}
+          SSH_PORT: ${{ secrets.VPS_PORT || '22' }}
         run: |
           set -euo pipefail
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/oci_key
-          chmod 600 ~/.ssh/oci_key
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/vps_key
+          chmod 600 ~/.ssh/vps_key
           ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
           cat > ~/.ssh/config <<EOF
           Host controle-horas
             HostName $SSH_HOST
             User $SSH_USER
             Port $SSH_PORT
-            IdentityFile ~/.ssh/oci_key
+            IdentityFile ~/.ssh/vps_key
             IdentitiesOnly yes
           EOF
           chmod 600 ~/.ssh/config
@@ -102,13 +102,13 @@ jobs:
           JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
           SMTP_URL: ${{ secrets.SMTP_URL }}
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
-          PUBLIC_APP_URL: ${{ secrets.PUBLIC_APP_URL }}
+          APP_DOMAIN: ${{ secrets.APP_DOMAIN }}
         run: |
           set -euo pipefail
           umask 077
           env_file=$(mktemp)
           trap 'rm -f "$env_file"' EXIT
-          for name in BACKEND_IMAGE FRONTEND_IMAGE DATABASE_URL DB_USERNAME DB_PASSWORD POSTGRES_DB JWT_ACCESS_SECRET JWT_REFRESH_SECRET SMTP_URL SMTP_FROM PUBLIC_APP_URL; do
+          for name in BACKEND_IMAGE FRONTEND_IMAGE DATABASE_URL DB_USERNAME DB_PASSWORD POSTGRES_DB JWT_ACCESS_SECRET JWT_REFRESH_SECRET SMTP_URL SMTP_FROM APP_DOMAIN; do
             value=${!name}
             if test -z "$value"; then
               printf "Required production value is missing: %s\n" "$name" >&2
@@ -119,6 +119,10 @@ jobs:
               exit 1
             fi
           done
+          if ! [[ "$APP_DOMAIN" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+            printf "APP_DOMAIN must be a bare lowercase hostname (no scheme, no underscore): %s\n" "$APP_DOMAIN" >&2
+            exit 1
+          fi
           node <<'NODE'
           let databaseUrl
           try {
@@ -159,8 +163,8 @@ jobs:
             write_env JWT_REFRESH_SECRET "$JWT_REFRESH_SECRET"
             write_env SMTP_URL "$SMTP_URL"
             write_env SMTP_FROM "$SMTP_FROM"
-            write_env PUBLIC_APP_URL "$PUBLIC_APP_URL"
-            write_env COOKIE_SECURE false
+            write_env APP_DOMAIN "$APP_DOMAIN"
+            write_env PUBLIC_APP_URL "https://$APP_DOMAIN"
           } > "$env_file"
           ssh controle-horas 'mkdir -p ~/controle-horas'
           scp docker-compose.prod.yml controle-horas:~/controle-horas/
@@ -217,12 +221,16 @@ jobs:
 
       - name: Run migrations and deploy
         shell: bash
+        env:
+          APP_DOMAIN: ${{ secrets.APP_DOMAIN }}
         run: |
           set -euo pipefail
           ssh controle-horas 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml run --rm backend npm run migrate'
           ssh controle-horas 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml up -d --remove-orphans'
+          # The container answers on loopback; TLS lives in the VPS's shared
+          # Nginx (infra/nginx/install-https.sh), installed once per domain.
           for attempt in $(seq 1 24); do
-            if ssh controle-horas 'curl --fail --silent http://127.0.0.1/ready >/dev/null'; then exit 0; fi
+            if ssh controle-horas "curl --fail --silent -H 'Host: $APP_DOMAIN' http://127.0.0.1:9180/ready >/dev/null"; then exit 0; fi
             test "$attempt" -lt 24
             sleep 5
           done
