@@ -11,11 +11,8 @@ Antes de gerar código, consulte:
 Regras gerais:
 
 - Clean Architecture
-- Node.js 24 LTS
-- TypeScript strict
-- Fastify 5 e SQL explícito com pg
+- Go 1.22 (`net/http`, SQL explícito com `pgx`)
+- TypeScript strict no frontend
 - React
 - PostgreSQL 16
 - JWT access/refresh com rotação
-
-O backend Spring em `back-end/Controle_horas` é somente contingência temporária de cutover. Não o altere nem remova antes de paridade, backup e rollback validados.

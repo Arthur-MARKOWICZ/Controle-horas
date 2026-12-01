@@ -21,8 +21,9 @@ A prioridade é:
 # Estrutura do Repositório
 
 /
-├── backend/
+├── backend-go/
 ├── frontend/
+├── mobile/
 ├── ai-docs/
 └── .cursor/
 

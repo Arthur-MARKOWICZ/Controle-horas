@@ -1,4 +1,6 @@
-# Estado de segurança da reescrita TypeScript
+# Estado de segurança (histórico da era TypeScript)
+
+Documento histórico da reescrita Fastify. A API vigente é Go em `backend-go/`; os controles de sessão/cookie/rate-limit foram preservados no porte.
 
 Atualizado em 11/08/2026.
 

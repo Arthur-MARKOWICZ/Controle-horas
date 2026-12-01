@@ -1,5 +1,7 @@
 # REWRITE_TYPESCRIPT_GUIDE.md
 
+> **Histórico.** Guia da reescrita Java/Spring → TypeScript/Fastify. A API vigente do monorepo é Go em `backend-go/`; não use este documento como fonte de verdade operacional.
+
 ## 1. Objetivo deste documento
 
 Este documento define as regras, decisões técnicas, limites e diretrizes que qualquer agente de IA deve seguir ao reescrever e otimizar o projeto **Controle de Horas**.

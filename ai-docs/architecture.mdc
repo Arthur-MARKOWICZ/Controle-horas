@@ -9,7 +9,7 @@ Web / Expo Web / Android / iOS
            |            |
       SPA estática   /api e health
                          |
-              Fastify / Node.js 24
+                   Go 1.22 API
                          |
                    PostgreSQL 16
 ```
@@ -18,9 +18,9 @@ Somente o Nginx publica porta na VM. O backend e o banco permanecem na rede priv
 
 ## Backend
 
-- Módulos funcionais: autenticação, usuários, ponto/dashboard, histórico e arquivos.
+- Pacotes por domínio: autenticação, usuários, ponto/dashboard, histórico, feriados e arquivos.
 - Fluxo: rota/handler → serviço → repositório → SQL parametrizado.
-- Factories e construtores fazem a injeção explícita; não há ORM ou container de DI.
+- Construtores fazem a injeção explícita; não há ORM ou container de DI.
 - Regras de horário usam `America/Sao_Paulo`, inclusive partição de intervalos na meia-noite.
 - O pool tem no máximo cinco conexões por padrão.
 - Erros públicos mantêm `{ success, message, data }` com status HTTP semântico.
@@ -33,4 +33,4 @@ No web, o access token fica em memória e o refresh fica em cookie `HttpOnly`, `
 
 ## Migrations
 
-O runner TypeScript aplica arquivos em ordem numérica sob lock consultivo e uma transação por migration. Bancos Flyway existentes têm apenas migrations bem-sucedidas adotadas. Schema existente sem metadados ou Flyway com falha aborta sem tentar inferir estado.
+O runner Go aplica arquivos embutidos em ordem numérica sob lock consultivo e uma transação por migration. Bancos Flyway existentes têm apenas migrations bem-sucedidas adotadas. Schema existente sem metadados ou Flyway com falha aborta sem tentar inferir estado. Nunca edite migration aplicada: crie a próxima em `backend-go/internal/database/migrations/`.

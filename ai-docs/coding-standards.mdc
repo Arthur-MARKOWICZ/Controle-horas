@@ -1,10 +1,10 @@
 # Padrões de código
 
-- TypeScript strict para API e web; não introduzir `any` sem justificativa localizada.
-- Funções pequenas, nomes de domínio e dependências explícitas por construtor/factory.
+- Go 1.22 na API; TypeScript strict no web. Não introduzir `any` no frontend sem justificativa localizada.
+- Funções pequenas, nomes de domínio e dependências explícitas por construtor.
 - Nenhum SQL por concatenação; usar parâmetros e listar colunas.
 - Regra de negócio pertence ao serviço, não à rota, componente React ou repositório.
 - Datas civis usam `YYYY-MM-DD`; instantes usam ISO-8601 com timezone explícito.
-- Novos endpoints devem declarar JSON Schema e preservar o envelope público.
+- Novos endpoints devem preservar o envelope público `{ success, message, data }`.
 - Toda correção de cálculo, permissão ou autenticação exige teste de caracterização.
-- Antes de entregar: lint, typecheck, testes e build.
+- Antes de entregar: vet/testes (Go) ou lint/typecheck/testes/build (web).

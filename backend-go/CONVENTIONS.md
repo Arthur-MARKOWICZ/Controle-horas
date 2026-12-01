@@ -1,6 +1,6 @@
 # Convenções do backend Go
 
-Porte do backend TypeScript (`../backend/`). A fonte da verdade continua sendo o TS: nomes de campos JSON, envelope `{ success, message, data }`, status HTTP, mensagens de erro e schema SQL têm de sair **idênticos**. Na dúvida, leia o arquivo TS correspondente e copie o comportamento, inclusive as esquisitices (documente-as num comentário e num teste).
+Esta é a API canônica do monorepo. Preserve nomes de campos JSON, envelope `{ success, message, data }`, status HTTP, mensagens de erro e schema SQL já consumidos por web e mobile. Mudanças de contrato exigem atualização coordenada dos clientes e testes de caracterização.
 
 Go 1.22 (`go.mod` com `go 1.22`; nada de recursos mais novos). Código, identificadores e mensagens de erro em inglês; documentação em português.
 
@@ -9,13 +9,13 @@ Go 1.22 (`go.mod` com `go 1.22`; nada de recursos mais novos). Código, identifi
 ```
 cmd/server/main.go        composition root (config → pool → repositories → services → ServeMux)
 cmd/migrate/main.go       aplica as migrations embutidas em DATABASE_URL
-internal/config           port de src/config.ts
-internal/domain           entidades, enums e contratos de resposta (types.ts + contracts.ts)
-internal/apperr           erros tipados com status HTTP (shared/errors.ts) + mapeamento do handler global
-internal/timeutil         port integral de shared/time.ts (fuso America/Sao_Paulo)
-internal/holidaycal       port de shared/holiday-calendar.ts
+internal/config           variáveis de ambiente e defaults
+internal/domain           entidades, enums e contratos de resposta
+internal/apperr           erros tipados com status HTTP + mapeamento do handler global
+internal/timeutil         aritmética de fuso America/Sao_Paulo
+internal/holidaycal       calendário de feriados
 internal/clock            interface Clock (System, Fixed, Fake)
-internal/ids              UUID v4 (crypto.randomUUID)
+internal/ids              UUID v4
 internal/database         pgxpool, DBTX/DB, WithTx, runner de migrations + migrations/*.sql embutidas
 internal/testutil         banco de integração por pacote, ResetDB, factories, MustTime, Ptr
 internal/<domínio>/       um pacote por domínio: users, auth, worklogs, history, files, holidays
@@ -37,7 +37,7 @@ Sem ORM, sem container de DI, sem variáveis globais de estado. Injeção explí
 ## Repositories
 
 - O repository guarda um `database.DB` (satisfeito por `*pgxpool.Pool` **e** `pgx.Tx`). Para consultas, use a interface menor `database.DBTX` nos helpers privados.
-- Métodos que no TS abrem `BEGIN` usam `database.WithTx(ctx, r.db, func(tx pgx.Tx) error { ... })`. Se `r.db` já for uma transação, isso vira um SAVEPOINT automaticamente.
+- Métodos que abrem unidade de trabalho usam `database.WithTx(ctx, r.db, func(tx pgx.Tx) error { ... })`. Se `r.db` já for uma transação, isso vira um SAVEPOINT automaticamente.
 - Métodos que no TS aceitam `client: DatabaseClient = this.pool` viram helpers privados que recebem `db database.DBTX`, ou o chamador usa `repo.WithDB(tx)` para obter uma cópia do repository presa à transação.
 - Sempre `context.Context` como primeiro parâmetro.
 - **DATE e TIME saem como texto**: selecione `work_start_date::text`, `standard_entry_time::text` (resulta `"2026-07-01"` e `"08:00:00"`, exatamente o que o node-postgres devolvia). Ao gravar, passe a string e faça cast no SQL (`$8::date`, `$10::time`).
@@ -82,7 +82,7 @@ Resposta: `domain.OK(message, data)` ou `domain.Fail(message)`, serializados **s
 
 ## Testes
 
-TDD: escreva o teste primeiro. Correção de cálculo, permissão ou autenticação exige teste de caracterização portado de `backend/tests/*.test.ts` (mantenha o nome do caso em inglês no nome do teste ou subteste).
+TDD: escreva o teste primeiro. Correção de cálculo, permissão ou autenticação exige teste de caracterização (mantenha o nome do caso em inglês no nome do teste ou subteste).
 
 - Nomes: `TestServiceName_Behaviour` ou `TestBehaviour`, tabelas com `t.Run(caso.name, ...)`. Prefira tabelas (`[]struct{...}`) para variações.
 - **Unitários**: sem banco, rodam sempre. Use fakes simples implementando as interfaces do service e `clock.Fixed`.
@@ -106,7 +106,7 @@ Nunca use as portas 5432/5433 para testes (outros projetos).
 
 ## Migrations
 
-`internal/database/migrations/V<n>__descricao.sql` são cópias byte a byte de `backend/src/database/migrations/`. O runner (`database.Migrate`) é compatível com o do TS: mesma tabela `app_schema_migrations` (version, description, checksum SHA-256 com CRLF→LF, source, applied_at), mesmo lock `pg_advisory_lock(hashtext('controle_horas_schema_migrations'))`, uma transação por migration, adoção de histórico Flyway. A coluna `source` recebe `go` (o TS grava `typescript`); nenhum dos runners lê essa coluna. Um banco migrado por um runner é aceito pelo outro. Nunca edite migration aplicada: crie a próxima **nos dois backends**.
+`internal/database/migrations/V<n>__descricao.sql` são a fonte canônica do schema. O runner (`database.Migrate`) grava em `app_schema_migrations` (version, description, checksum SHA-256 com CRLF→LF, source, applied_at), usa lock `pg_advisory_lock(hashtext('controle_horas_schema_migrations'))`, uma transação por migration e adoção de histórico Flyway. A coluna `source` recebe `go`. Nunca edite migration aplicada: crie a próxima.
 
 ## Exemplo mínimo
 

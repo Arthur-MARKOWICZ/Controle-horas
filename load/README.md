@@ -11,7 +11,7 @@ O seed usa somente o banco `controle_horas_load`, exige `LOAD_TEST_CONFIRM=seed`
 ## Pré-requisitos
 
 - Docker Compose com acesso ao daemon.
-- O Docker baixa as imagens Node, PostgreSQL, Nginx e `grafana/k6` na primeira execução.
+- O Docker baixa as imagens Go/Alpine (API), PostgreSQL, Nginx e `grafana/k6` na primeira execução.
 
 ## Execução
 
