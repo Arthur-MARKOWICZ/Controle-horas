@@ -61,7 +61,7 @@ integration('Fastify with PostgreSQL', () => {
 
   it('runs a new database and safely adopts successful Flyway V1-V11 through the latest migration', async () => {
     const versions = await pool.query<{ version: number }>('SELECT version FROM app_schema_migrations ORDER BY version')
-    expect(versions.rows.map((row) => row.version)).toEqual([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18])
+    expect(versions.rows.map((row) => row.version)).toEqual([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19])
     expect((await app.inject({ method: 'GET', url: '/ready' })).statusCode).toBe(200)
 
     const adoptedDatabase = 'controle_horas_adopt_test'
@@ -80,6 +80,7 @@ integration('Fastify with PostgreSQL', () => {
       await adoptedPool.query('DROP TABLE auth_refresh_tokens')
       await adoptedPool.query('DROP TABLE password_reset_tokens')
       await adoptedPool.query('ALTER TABLE users DROP COLUMN hour_bank_minutes')
+      await adoptedPool.query('ALTER TABLE users DROP COLUMN deactivated_at')
       await adoptedPool.query('DROP TABLE user_work_schedule_versions')
       await adoptedPool.query('ALTER TABLE users DROP CONSTRAINT chk_users_worked_day_totals')
       await adoptedPool.query('ALTER TABLE users DROP COLUMN total_worked_days, DROP COLUMN scheduled_worked_days, DROP COLUMN outside_schedule_worked_days')
@@ -100,7 +101,7 @@ integration('Fastify with PostgreSQL', () => {
         'SELECT version,source FROM app_schema_migrations ORDER BY version',
       )
       expect(adopted.rows.filter((row) => row.version <= 11).every((row) => row.source === 'flyway')).toBe(true)
-      expect(adopted.rows.at(-1)).toEqual({ version: 18, source: 'typescript' })
+      expect(adopted.rows.at(-1)).toEqual({ version: 19, source: 'typescript' })
     } finally {
       process.env.DATABASE_URL = databaseUrl
       if (adoptedPool) await adoptedPool.end()
@@ -461,6 +462,49 @@ integration('Fastify with PostgreSQL', () => {
       method: 'POST', url: `/api/users/${employeeId}/worked-days/recalculate`, headers: auth(employeeSession.json().data.token as string),
     })
     expect(workedDaysForbidden.statusCode).toBe(403)
+  })
+
+  it('deactivates and reactivates only accounts inside the admin creation tree', async () => {
+    const login = (email: string) => app.inject({ method: 'POST', url: '/api/auth/mobile/login', payload: { email, password: 'Password123' } })
+    const create = async (token: string, email: string, role: string, managerId?: string) => {
+      const response = await app.inject({
+        method: 'POST', url: '/api/users', headers: auth(token),
+        payload: { name: email.split('@')[0], email, password: 'Password123', role, ...(managerId ? { managerId } : {}) },
+      })
+      expect(response.statusCode).toBe(201)
+      return response.json().data.id as string
+    }
+    const root = await mobileRegister('deactivation-root@example.com')
+    const otherOrganization = await mobileRegister('deactivation-other@example.com')
+    await create(root.token, 'deactivation-sub-admin@example.com', 'ADMIN')
+    const subAdmin = (await login('deactivation-sub-admin@example.com')).json().data as { token: string }
+    const employeeId = await create(subAdmin.token, 'deactivation-employee@example.com', 'USER')
+    const managerId = await create(root.token, 'deactivation-manager@example.com', 'MANAGER')
+    await create(root.token, 'deactivation-report@example.com', 'USER', managerId)
+    const employee = (await login('deactivation-employee@example.com')).json().data as { token: string; refreshToken: string }
+
+    const deactivate = (token: string, userId: string) => app.inject({ method: 'POST', url: `/api/users/${userId}/deactivate`, headers: auth(token) })
+    // Outside the creation tree: another organization, and the admin who created the sub-admin.
+    expect((await deactivate(otherOrganization.token, employeeId)).statusCode).toBe(403)
+    expect((await deactivate(subAdmin.token, root.userId)).statusCode).toBe(403)
+    expect((await deactivate(root.token, root.userId)).statusCode).toBe(400)
+    expect((await deactivate(root.token, managerId)).statusCode).toBe(409)
+
+    // A grandchild created by a sub-admin is still inside the root tree.
+    const deactivated = await deactivate(root.token, employeeId)
+    expect(deactivated.statusCode).toBe(200)
+    expect(deactivated.json().data.deactivatedAt).toBeTruthy()
+    expect((await login('deactivation-employee@example.com')).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: '/api/users/me', headers: auth(employee.token) })).statusCode).toBe(403)
+    const refresh = await app.inject({ method: 'POST', url: '/api/auth/mobile/refresh', payload: { refreshToken: employee.refreshToken } })
+    expect(refresh.statusCode).toBe(401)
+    const listed = await app.inject({ method: 'GET', url: '/api/users', headers: auth(root.token) })
+    expect(listed.json().data.find((user: { id: string }) => user.id === employeeId).deactivatedAt).toBeTruthy()
+
+    const reactivated = await app.inject({ method: 'POST', url: `/api/users/${employeeId}/reactivate`, headers: auth(root.token) })
+    expect(reactivated.statusCode).toBe(200)
+    expect(reactivated.json().data.deactivatedAt).toBeNull()
+    expect((await login('deactivation-employee@example.com')).statusCode).toBe(200)
   })
 
   it('keeps web refresh tokens out of the JSON response', async () => {

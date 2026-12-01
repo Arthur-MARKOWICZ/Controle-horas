@@ -20,7 +20,7 @@ function user(overrides: Partial<User> = {}): User {
     role: 'ADMIN', managerId: null, managerName: null, createdById: null, workStartDate: '2026-07-01',
     dailyWorkloadMinutes: 480, standardEntryTime: '08:00', standardExitTime: '17:00', lunchEnabled: true,
     lunchDurationMinutes: 60, workDays: ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY'], hourBankMinutes: 0,
-    createdAt: now, updatedAt: now, ...overrides,
+    deactivatedAt: null, createdAt: now, updatedAt: now, ...overrides,
     workedDayTotals: overrides.workedDayTotals ?? { total: 0, inSchedule: 0, outsideSchedule: 0 },
   }
 }
@@ -128,6 +128,64 @@ describe('UserService characterization', () => {
   })
 })
 
+describe('User deactivation characterization', () => {
+  const childId = '00000000-0000-4000-8000-000000000002'
+  const target = () => user({ id: childId, role: 'USER', createdById: user().id, name: 'Ana', email: 'ana@example.com' })
+  const repos = (overrides: Record<string, unknown> = {}) => {
+    const setDeactivated = vi.fn(async (_id: string, deactivated: boolean) => ({ ...target(), deactivatedAt: deactivated ? now : null }))
+    const auth = { revokeAllRefreshTokens: vi.fn(), revokeAllBiometricCredentials: vi.fn(), revokeAllPasswordResetTokens: vi.fn() }
+    const users = {
+      findUserById: vi.fn().mockResolvedValue(target()), isInCreatedSubtree: vi.fn().mockResolvedValue(true),
+      countActiveDirectReports: vi.fn().mockResolvedValue(0), setDeactivated, ...overrides,
+    }
+    return { service: new UserService(userRepo(users), authRepo(auth), 10), users, auth }
+  }
+
+  it('lets an admin deactivate someone in their creation tree and revokes every session', async () => {
+    const { service, users, auth } = repos()
+    const result = await service.deactivate(user(), childId) as { deactivatedAt: string | null }
+    expect(users.isInCreatedSubtree).toHaveBeenCalledWith(user().id, childId)
+    expect(users.setDeactivated).toHaveBeenCalledWith(childId, true)
+    expect(auth.revokeAllRefreshTokens).toHaveBeenCalledWith(childId)
+    expect(auth.revokeAllBiometricCredentials).toHaveBeenCalledWith(childId)
+    expect(auth.revokeAllPasswordResetTokens).toHaveBeenCalledWith(childId)
+    expect(result.deactivatedAt).toBe(now.toISOString())
+  })
+  it('forbids deactivating anyone outside the admin creation tree (another organization or the admin who created them)', async () => {
+    const { service, users } = repos({ isInCreatedSubtree: vi.fn().mockResolvedValue(false) })
+    await expect(service.deactivate(user(), childId)).rejects.toMatchObject({ statusCode: 403 })
+    expect(users.setDeactivated).not.toHaveBeenCalled()
+  })
+  it('allows only administrators to deactivate or reactivate', async () => {
+    const { service, users } = repos()
+    await expect(service.deactivate(user({ role: 'MANAGER' }), childId)).rejects.toMatchObject({ statusCode: 403 })
+    await expect(service.reactivate(user({ role: 'USER' }), childId)).rejects.toMatchObject({ statusCode: 403 })
+    expect(users.setDeactivated).not.toHaveBeenCalled()
+  })
+  it('prevents an admin from deactivating their own account', async () => {
+    const { service } = repos()
+    await expect(service.deactivate(user(), user().id)).rejects.toMatchObject({ statusCode: 400 })
+  })
+  it('requires the team to be reassigned before deactivating a manager', async () => {
+    const { service, users } = repos({ countActiveDirectReports: vi.fn().mockResolvedValue(2) })
+    await expect(service.deactivate(user(), childId)).rejects.toMatchObject({ statusCode: 409 })
+    expect(users.setDeactivated).not.toHaveBeenCalled()
+  })
+  it('reactivates a deactivated user inside the tree', async () => {
+    const { service, users } = repos({ findUserById: vi.fn().mockResolvedValue({ ...target(), deactivatedAt: now }) })
+    const result = await service.reactivate(user(), childId) as { deactivatedAt: string | null }
+    expect(users.setDeactivated).toHaveBeenCalledWith(childId, false)
+    expect(result.deactivatedAt).toBeNull()
+  })
+  it('rejects a deactivated manager when assigning a team', async () => {
+    const manager = user({ id: childId, role: 'MANAGER', deactivatedAt: now })
+    const employee = user({ id: '00000000-0000-4000-8000-000000000003', role: 'USER' })
+    const findUserById = vi.fn(async (id: string) => (id === childId ? manager : employee))
+    const service = new UserService(userRepo({ findUserById, isInCreatedSubtree: vi.fn().mockResolvedValue(true) }), authRepo(), 10)
+    await expect(service.assignManager(user(), employee.id, childId)).rejects.toMatchObject({ statusCode: 400 })
+  })
+})
+
 describe('AuthService characterization', () => {
   let passwordHash: string
   beforeAll(async () => { passwordHash = await bcrypt.hash('Password123', 10) })
@@ -151,6 +209,31 @@ describe('AuthService characterization', () => {
   it('rejects an invalid password', async () => {
     await expect(service({ findUserByEmail: vi.fn().mockResolvedValue(user({ passwordHash })) }).auth.login({ email: 'x@y.com', password: 'wrong' }, true))
       .rejects.toMatchObject({ statusCode: 401 })
+  })
+  it('refuses to open a session for a deactivated account even with the right password', async () => {
+    const createRefreshToken = vi.fn()
+    const deactivated = user({ passwordHash, deactivatedAt: now })
+    await expect(service({ findUserByEmail: vi.fn().mockResolvedValue(deactivated), createRefreshToken }).auth.login({ email: 'x@y.com', password: 'Password123' }, true))
+      .rejects.toMatchObject({ statusCode: 403, code: 'ACCOUNT_DEACTIVATED' })
+    expect(createRefreshToken).not.toHaveBeenCalled()
+  })
+  it('rejects requests authenticated as a deactivated account', () => {
+    expect(() => service().auth.requireActive(user({ deactivatedAt: now }))).toThrow(expect.objectContaining({ statusCode: 403 }))
+    expect(service().auth.requireActive(user())).toEqual(user())
+  })
+  it('does not refresh the session of a deactivated account', async () => {
+    const { auth } = service({
+      rotateRefreshToken: vi.fn().mockResolvedValue(user().id),
+      findUserById: vi.fn().mockResolvedValue(user({ deactivatedAt: now })),
+    })
+    const token = codec.sign({ sub: user().id, jti: 'refresh-id', type: 'refresh', family: 'family' }, { expiresIn: 60 })
+    await expect(auth.refresh(token, true)).rejects.toMatchObject({ statusCode: 401 })
+  })
+  it('does not send a password reset link to a deactivated account', async () => {
+    const sendPasswordReset = vi.fn()
+    const { auth } = service({ findUserByEmail: vi.fn().mockResolvedValue(user({ deactivatedAt: now })) }, codec, { sendPasswordReset })
+    await auth.requestPasswordReset('root@example.com')
+    expect(sendPasswordReset).not.toHaveBeenCalled()
   })
   it('returns both tokens to the mobile flow', async () => {
     const result = await service({ findUserByEmail: vi.fn().mockResolvedValue(user({ passwordHash })) }).auth.login({ email: 'x@y.com', password: 'Password123' }, true)

@@ -46,6 +46,7 @@ export interface User {
   workStartDate: string | null
   hourBankMinutes: number
   workedDayTotals: WorkedDayTotals
+  deactivatedAt: Date | null
   createdAt: Date
   updatedAt: Date
 }

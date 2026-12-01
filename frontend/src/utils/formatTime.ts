@@ -45,6 +45,14 @@ export function formatInstantTime(value: string | null | undefined): string {
   }).format(new Date(value))
 }
 
+export function formatInstantDate(value: string | null | undefined): string {
+  if (!value) {
+    return '—'
+  }
+
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short' }).format(new Date(value))
+}
+
 export function formatDisplayDate(date: string | null | undefined): string {
   if (!date) {
     return '—'

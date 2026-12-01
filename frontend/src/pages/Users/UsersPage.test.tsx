@@ -17,16 +17,17 @@ const schedule = {
 }
 const admin = {
   ...schedule, id: 'admin-1', userId: 'admin-1', name: 'Root', email: 'root@example.com', role: 'ADMIN',
-  managerId: null, managerName: null, createdById: null,
+  managerId: null, managerName: null, createdById: null, deactivatedAt: null,
 }
 const employee = {
   ...schedule, id: 'user-1', userId: 'user-1', name: 'Bia', email: 'bia@example.com', role: 'USER',
-  managerId: 'admin-1', managerName: 'Root', createdById: 'admin-1',
+  managerId: 'admin-1', managerName: 'Root', createdById: 'admin-1', deactivatedAt: null,
 }
 
 const createUserMock = vi.fn()
 const updateUserMock = vi.fn()
 const assignManagerMock = vi.fn()
+const setUserActiveMock = vi.fn()
 
 describe('UsersPage', () => {
   beforeEach(() => {
@@ -35,9 +36,11 @@ describe('UsersPage', () => {
     createUserMock.mockResolvedValue(true)
     updateUserMock.mockResolvedValue(true)
     assignManagerMock.mockResolvedValue(true)
+    setUserActiveMock.mockResolvedValue(true)
     useUsersMock.mockReturnValue({
       users: [admin, employee], isLoading: false, isSubmitting: false, error: '', message: '',
       createUser: createUserMock, updateUser: updateUserMock, assignManager: assignManagerMock,
+      setUserActive: setUserActiveMock,
     })
   })
 
@@ -79,5 +82,46 @@ describe('UsersPage', () => {
     useUsersMock.mockReturnValue({ ...useUsersMock(), error: 'Falha ao carregar.' })
     render(<UsersPage />)
     expect(screen.getByRole('alert')).toHaveTextContent('Falha ao carregar.')
+  })
+
+  it('deactivates a team member after confirmation, but never offers it for the admin own account', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<UsersPage />)
+    expect(screen.queryByRole('button', { name: 'Desativar Root' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Desativar Bia' }))
+    expect(confirm).toHaveBeenCalled()
+    expect(setUserActiveMock).toHaveBeenCalledWith('user-1', false)
+    confirm.mockRestore()
+  })
+
+  it('does not deactivate when the confirmation is cancelled', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<UsersPage />)
+    await user.click(screen.getByRole('button', { name: 'Desativar Bia' }))
+    expect(setUserActiveMock).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('moves deactivated accounts to their own list with a reactivate action', async () => {
+    const user = userEvent.setup()
+    useUsersMock.mockReturnValue({
+      ...useUsersMock(),
+      users: [admin, { ...employee, deactivatedAt: '2026-07-15T02:30:00.000Z' }],
+    })
+    render(<UsersPage />)
+    const group = screen.getByRole('article', { name: 'Root' })
+    expect(within(group).queryByText('Bia')).not.toBeInTheDocument()
+    const deactivated = screen.getByRole('region', { name: 'Desativados' })
+    expect(within(deactivated).getByText('14/07/2026')).toBeInTheDocument()
+    await user.click(within(deactivated).getByRole('button', { name: 'Reativar Bia' }))
+    expect(setUserActiveMock).toHaveBeenCalledWith('user-1', true)
+  })
+
+  it('hides deactivation from managers', () => {
+    useAuthMock.mockReturnValue({ isAdmin: false, user: { userId: 'manager-1' } })
+    render(<UsersPage />)
+    expect(screen.queryByRole('button', { name: /^Desativar/ })).not.toBeInTheDocument()
   })
 })

@@ -35,6 +35,7 @@ export interface ManagedUser extends CurrentUser {
   managerId: string | null; managerName: string | null; createdById: string | null
   workStartDate: string | null; dailyWorkloadMinutes: number; standardEntryTime: string | null
   standardExitTime: string | null; lunchEnabled: boolean; lunchDurationMinutes: number; workDays: WorkDay[]
+  deactivatedAt: string | null
 }
 export interface SchedulePayload {
   standardEntryTime: string; standardExitTime: string; lunchEnabled: boolean

@@ -118,12 +118,13 @@ export class UserService {
     if (managerId) {
       const manager = await this.requireAccess(actor, managerId)
       if (manager.role !== 'ADMIN' && manager.role !== 'MANAGER') throw new ValidationError('Assigned manager must have MANAGER or ADMIN role')
+      if (manager.deactivatedAt) throw new ValidationError('Assigned manager is deactivated')
     }
     const blank = this.schedule({
       id: '', name: '', email, passwordHash: '', role, managerId, managerName: null, createdById: actor.id,
       dailyWorkloadMinutes: 0, standardEntryTime: null, standardExitTime: null, lunchEnabled: false,
       lunchDurationMinutes: 0, workDays: [], workStartDate: null, hourBankMinutes: 0,
-      workedDayTotals: { total: 0, inSchedule: 0, outsideSchedule: 0 }, createdAt: new Date(), updatedAt: new Date(),
+      workedDayTotals: { total: 0, inSchedule: 0, outsideSchedule: 0 }, deactivatedAt: null, createdAt: new Date(), updatedAt: new Date(),
     }, input)
     const user = await this.users.createUser({
       name: input.name.trim(), email, passwordHash: await bcrypt.hash(input.password, this.bcryptRounds), role,
@@ -153,6 +154,7 @@ export class UserService {
     if (managerId) {
       const manager = await this.requireAccess(actor, managerId)
       if (manager.role !== 'ADMIN' && manager.role !== 'MANAGER') throw new ValidationError('Assigned manager must have MANAGER or ADMIN role')
+      if (manager.deactivatedAt) throw new ValidationError('Assigned manager is deactivated')
     }
     const emailChanged = email !== target.email
     target = this.schedule({ ...target, name: input.name.trim(), email, role, managerId }, input)
@@ -169,8 +171,35 @@ export class UserService {
     if (managerId) {
       const manager = await this.requireAccess(actor, managerId)
       if (!['ADMIN', 'MANAGER'].includes(manager.role)) throw new ValidationError('Assigned manager must have MANAGER or ADMIN role')
+      if (manager.deactivatedAt) throw new ValidationError('Assigned manager is deactivated')
     }
     return this.response(await this.users.saveUser({ ...target, managerId }))
+  }
+
+  /**
+   * Desativa a conta: o cadastro e o histórico de ponto ficam preservados, mas a pessoa
+   * não autentica mais. Só ADMIN, dentro da própria árvore, e nunca a si mesmo.
+   */
+  async deactivate(actor: User, targetId: string): Promise<object> {
+    if (actor.role !== 'ADMIN') throw new ForbiddenError('Only administrators can deactivate users')
+    if (actor.id === targetId) throw new ValidationError('You cannot deactivate your own account')
+    const target = await this.requireAccess(actor, targetId)
+    if (target.deactivatedAt) throw new ConflictError('User is already deactivated')
+    if (await this.users.countActiveDirectReports(target.id) > 0) {
+      throw new ConflictError('Reassign this user team before deactivating')
+    }
+    const saved = await this.users.setDeactivated(target.id, true)
+    await this.authRepository.revokeAllRefreshTokens(target.id)
+    await this.authRepository.revokeAllBiometricCredentials(target.id)
+    await this.authRepository.revokeAllPasswordResetTokens(target.id)
+    return this.response(saved)
+  }
+
+  async reactivate(actor: User, targetId: string): Promise<object> {
+    if (actor.role !== 'ADMIN') throw new ForbiddenError('Only administrators can reactivate users')
+    const target = await this.requireAccess(actor, targetId)
+    if (!target.deactivatedAt) throw new ConflictError('User is already active')
+    return this.response(await this.users.setDeactivated(target.id, false))
   }
 
   response(user: User): object {
@@ -180,13 +209,14 @@ export class UserService {
       workStartDate: user.workStartDate, dailyWorkloadMinutes: user.dailyWorkloadMinutes,
       standardEntryTime: user.standardEntryTime, standardExitTime: user.standardExitTime,
       lunchEnabled: user.lunchEnabled, lunchDurationMinutes: user.lunchDurationMinutes, workDays: user.workDays,
+      deactivatedAt: user.deactivatedAt ? user.deactivatedAt.toISOString() : null,
     }
   }
 
   scheduleResponse(user: User): object {
     const response = this.response(user) as Record<string, unknown>
     delete response.id; delete response.name; delete response.email; delete response.role
-    delete response.managerId; delete response.managerName; delete response.createdById
+    delete response.managerId; delete response.managerName; delete response.createdById; delete response.deactivatedAt
     return response
   }
 }

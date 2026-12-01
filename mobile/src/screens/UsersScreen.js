@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Alert, StyleSheet, View } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { Controller, useForm } from 'react-hook-form'
 import WorkDaysField from '../components/WorkDaysField'
 import { AppText, Button, Card, Field, Loading, Notice, Row, Title } from '../components/Ui'
 import { Screen } from '../components/Screen'
 import { useAuth } from '../contexts/AuthContext'
-import { assignManager, createUser, listUsers, updateUser } from '../services/userService'
+import { assignManager, createUser, deactivateUser, listUsers, reactivateUser, updateUser } from '../services/userService'
 import { errorMessage } from '../utils/errorMessage'
 import { DEFAULT_WORK_DAYS } from '../utils/workDays'
 
@@ -59,7 +59,25 @@ function UserForm({ initialUser, managers, isAdmin, currentUser, onSave, saving,
 export default function UsersScreen() {
   const { isAdmin, user: currentUser } = useAuth()
   const [users, setUsers] = useState([]); const [editing, setEditing] = useState(null); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState('')
-  const managers = useMemo(() => users.filter((item) => ['ADMIN', 'MANAGER'].includes(item.role)), [users])
+  const [message, setMessage] = useState('')
+  const activeUsers = useMemo(() => users.filter((item) => !item.deactivatedAt), [users])
+  const deactivatedUsers = useMemo(() => users.filter((item) => item.deactivatedAt), [users])
+  const managers = useMemo(() => activeUsers.filter((item) => ['ADMIN', 'MANAGER'].includes(item.role)), [activeUsers])
+  // Só ADMIN desativa, nunca a própria conta; o backend ainda confere a árvore de criação.
+  const canDeactivate = (item) => isAdmin && item.id !== currentUser?.userId
+  const setActive = async (item, active) => {
+    try {
+      setSaving(true); setError(''); setMessage('')
+      if (active) await reactivateUser(item.id); else await deactivateUser(item.id)
+      setMessage(active ? 'Usuário reativado.' : 'Usuário desativado. O histórico de ponto foi mantido.')
+      await load()
+    } catch (err) { setError(errorMessage(err)) } finally { setSaving(false) }
+  }
+  const confirmDeactivate = (item) => Alert.alert(
+    'Desativar usuário',
+    `Desativar ${item.name}? A pessoa perde o acesso ao sistema, mas o histórico de ponto é mantido e a conta pode ser reativada.`,
+    [{ text: 'Cancelar', style: 'cancel' }, { text: 'Desativar', style: 'destructive', onPress: () => { void setActive(item, false) } }],
+  )
   const load = useCallback(async () => { try { setLoading(true); const response = await listUsers(); setUsers(response.data || []) } catch (err) { setError(errorMessage(err)) } finally { setLoading(false) } }, [])
   useFocusEffect(useCallback(() => { load() }, [load]))
   const save = async (values) => { try { if (!values.workDays.length) throw new Error('Selecione ao menos um dia de trabalho.'); setSaving(true); setError(''); if (editing) { await updateUser(editing.id, { ...values, role: isAdmin ? values.role : undefined, managerId: undefined }); if (isAdmin && editing.role !== 'ADMIN' && values.managerId !== editing.managerId) await assignManager(editing.id, values.managerId || null) } else await createUser({ ...values, role: isAdmin ? values.role : 'USER', managerId: isAdmin ? values.managerId || null : null }); setEditing(null); await load() } catch (err) { setError(errorMessage(err)) } finally { setSaving(false) } }
@@ -67,23 +85,39 @@ export default function UsersScreen() {
   return <Screen>
     <Title subtitle="Crie e organize as contas da sua equipe.">Usuários</Title>
     <Notice message={error} />
+    <Notice message={message} type="success" />
     {editing
       ? <UserForm initialUser={editing} managers={managers} isAdmin={isAdmin} currentUser={currentUser} onSave={save} saving={saving} onCancel={() => setEditing(null)} />
       : <UserForm managers={managers} isAdmin={isAdmin} currentUser={currentUser} onSave={save} saving={saving} />}
     <Card>
       <AppText variant="section" accessibilityRole="header">Equipe</AppText>
-      {users.length === 0
+      {activeUsers.length === 0
         ? <AppText tone="muted">Nenhum usuário encontrado.</AppText>
-        : users.map((item) => <Row key={item.id}>
+        : activeUsers.map((item) => <Row key={item.id}>
           <View style={styles.userInfo}>
             <AppText variant="strong">{item.name}</AppText>
             <AppText variant="small" tone="muted">{item.email}</AppText>
             <AppText variant="small">{roleLabel[item.role] || item.role}</AppText>
             <AppText variant="small" tone="muted">Responsável: {users.find((person) => person.id === item.managerId)?.name || 'Nenhum'}</AppText>
           </View>
-          <Button variant="secondary" title="Editar" accessibilityLabel={`Editar ${item.name}`} disabled={saving} onPress={() => setEditing(item)} />
+          <View style={styles.rowActions}>
+            <Button variant="secondary" title="Editar" accessibilityLabel={`Editar ${item.name}`} disabled={saving} onPress={() => setEditing(item)} />
+            {canDeactivate(item) && <Button variant="danger" title="Desativar" accessibilityLabel={`Desativar ${item.name}`} disabled={saving} onPress={() => confirmDeactivate(item)} />}
+          </View>
         </Row>)}
     </Card>
+    {deactivatedUsers.length > 0 && <Card>
+      <AppText variant="section" accessibilityRole="header">Desativados</AppText>
+      <AppText variant="small" tone="muted">Sem acesso ao sistema; o histórico de ponto continua guardado.</AppText>
+      {deactivatedUsers.map((item) => <Row key={item.id}>
+        <View style={styles.userInfo}>
+          <AppText variant="strong">{item.name}</AppText>
+          <AppText variant="small" tone="muted">{item.email}</AppText>
+          <AppText variant="small">{roleLabel[item.role] || item.role}</AppText>
+        </View>
+        {isAdmin && <Button variant="secondary" title="Reativar" accessibilityLabel={`Reativar ${item.name}`} disabled={saving} onPress={() => { void setActive(item, true) }} />}
+      </Row>)}
+    </Card>}
   </Screen>
 }
 
@@ -92,4 +126,5 @@ const styles = StyleSheet.create({
   choiceLabel: { fontSize: 13 },
   choiceOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   userInfo: { flex: 1, gap: 2 },
+  rowActions: { gap: 8 },
 })

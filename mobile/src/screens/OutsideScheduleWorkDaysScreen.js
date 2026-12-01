@@ -6,6 +6,7 @@ import { deleteUserWorkLog, getUserOutsideScheduleWorkDays, updateUserWorkLog } 
 import { listUsers } from '../services/userService'
 import { errorMessage } from '../utils/errorMessage'
 import { formatDate, formatTime, formatWorkload } from '../utils/format'
+import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
 import { fonts, radius, spacing } from '../styles/theme'
 
@@ -21,6 +22,7 @@ function instant(value) { return new Date(`${value.replace(' ', 'T')}:00-03:00`)
 
 export default function OutsideScheduleWorkDaysScreen() {
   const { theme } = useTheme()
+  const { isAdmin } = useAuth()
   const [users, setUsers] = useState([])
   const [userId, setUserId] = useState('')
   const [result, setResult] = useState(null)
@@ -94,7 +96,7 @@ export default function OutsideScheduleWorkDaysScreen() {
         </Pressable>
       })}
     </Card>
-    {editing && <Card>
+    {isAdmin && editing && <Card>
       <AppText variant="section">Editar registro</AppText>
       <Field time label="Entrada (AAAA-MM-DD HH:MM)" value={form.entryAt} onChangeText={(entryAt) => setForm({ ...form, entryAt })} placeholder="2026-08-16 08:00" />
       <Field time label="Saída (AAAA-MM-DD HH:MM)" value={form.exitAt} onChangeText={(exitAt) => setForm({ ...form, exitAt })} placeholder="2026-08-16 17:00" />
@@ -116,10 +118,10 @@ export default function OutsideScheduleWorkDaysScreen() {
         </Row>
         {day.workLogs.map((log) => <View key={log.id} style={styles.log}>
           <TimeText>{formatTime(log.entryAt)} – {formatTime(log.exitAt)}</TimeText>
-          <View style={styles.actions}>
+          {isAdmin && <View style={styles.actions}>
             <Button title="Editar" variant="secondary" disabled={saving} onPress={() => edit(log)} />
             <Button title="Excluir" variant="danger" disabled={saving} onPress={() => remove(log)} />
-          </View>
+          </View>}
         </View>)}
       </View>)}
       <Pagination pagination={result?.pagination} disabled={loading || saving} onPageChange={setOffset} />

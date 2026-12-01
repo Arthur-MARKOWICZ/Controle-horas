@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs'
 import type { AuthRepository, RefreshTokenRecord } from '../../database/repositories/auth-repository.js'
 import type { UserRepository } from '../../database/repositories/user-repository.js'
 import type { User } from '../../domain/types.js'
-import { ConflictError, InvalidCredentialsError, UnauthorizedError, ValidationError } from '../../shared/errors.js'
+import { AccountDeactivatedError, ConflictError, InvalidCredentialsError, UnauthorizedError, ValidationError } from '../../shared/errors.js'
 import type { UserService } from '../users/user-service.js'
 import type { PasswordResetEmailSender } from './email-sender.js'
 
@@ -59,6 +59,7 @@ export class AuthService {
   async login(input: { email: string; password: string }, includeRefresh: boolean): Promise<SessionResponse> {
     const user = await this.userRepository.findUserByEmail(input.email.trim().toLowerCase())
     if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) throw new InvalidCredentialsError()
+    this.requireActive(user)
     return this.createSession(user, includeRefresh)
   }
 
@@ -79,7 +80,9 @@ export class AuthService {
       input.credentialId, hashToken(input.credentialSecret), input.email.trim().toLowerCase(),
     )
     if (!userId) throw new UnauthorizedError('Biometric credentials are invalid')
-    return this.createSession(await this.users.byId(userId), includeRefresh)
+    const user = await this.users.byId(userId)
+    if (user.deactivatedAt) throw new UnauthorizedError('Biometric credentials are invalid')
+    return this.createSession(user, includeRefresh)
   }
 
   async revokeBiometricCredential(user: User, credentialId: string): Promise<void> {
@@ -94,6 +97,7 @@ export class AuthService {
     const userId = await this.authRepository.rotateRefreshToken(claims.jti, hashToken(token), next.record)
     if (userId !== claims.sub) throw new UnauthorizedError('Refresh token is invalid')
     const user = await this.users.byId(userId)
+    if (user.deactivatedAt) throw new UnauthorizedError('Refresh token is invalid')
     const access = this.signAccess(user.id)
     return this.response(user, access, next, includeRefresh)
   }
@@ -113,6 +117,12 @@ export class AuthService {
     }
   }
 
+  /** Contas desativadas não autenticam por nenhum caminho (senha, biometria, refresh ou access token). */
+  requireActive(user: User): User {
+    if (user.deactivatedAt) throw new AccountDeactivatedError()
+    return user
+  }
+
   verifyAccess(token: string): JwtClaims {
     let claims: JwtClaims
     try { claims = this.accessJwt.verify(token) } catch { throw new UnauthorizedError('Access token is invalid or expired') }
@@ -130,7 +140,7 @@ export class AuthService {
   async requestPasswordReset(emailInput: string): Promise<void> {
     if (!this.emailSender || !this.publicAppUrl) throw new ValidationError('Password reset email is not configured')
     const user = await this.userRepository.findUserByEmail(emailInput.trim().toLowerCase())
-    if (!user) return
+    if (!user || user.deactivatedAt) return
     const token = randomBytes(32).toString('base64url')
     await this.authRepository.cleanupPasswordResetTokens()
     await this.authRepository.createPasswordResetToken({

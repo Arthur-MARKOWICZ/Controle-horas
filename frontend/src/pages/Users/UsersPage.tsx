@@ -4,7 +4,7 @@ import MainLayout from '../../layouts/MainLayout'
 import WorkDaysField from '../../components/WorkDaysField/WorkDaysField'
 import { useAuth } from '../../hooks/useAuth'
 import { useUsers } from '../../hooks/useUsers'
-import { formatTimeInput, formatWorkload } from '../../utils/formatTime'
+import { formatInstantDate, formatTimeInput, formatWorkload } from '../../utils/formatTime'
 import { DEFAULT_WORK_DAYS, normalizeWorkDays } from '../../utils/workDays'
 import ui from '../../styles/ui.module.css'
 import styles from './UsersPage.module.css'
@@ -40,9 +40,11 @@ interface UserTableProps {
   isSubmitting: boolean
   onEdit: (userId: string) => void
   onAssignManager: (userId: string, managerId: string) => void
+  canDeactivate: (user: ManagedUser) => boolean
+  onDeactivate: (user: ManagedUser) => void
 }
 
-function UserTable({ users, managers, isAdmin, isSubmitting, onEdit, onAssignManager }: UserTableProps) {
+function UserTable({ users, managers, isAdmin, isSubmitting, onEdit, onAssignManager, canDeactivate, onDeactivate }: UserTableProps) {
   return (
     <div className={ui.tableWrap}>
       <table className={`${ui.table} ${styles.table}`}>
@@ -93,6 +95,17 @@ function UserTable({ users, managers, isAdmin, isSubmitting, onEdit, onAssignMan
                 >
                   Editar
                 </button>
+                {canDeactivate(user) && (
+                  <button
+                    type="button"
+                    className={`${ui.buttonDanger} ${ui.buttonSmall}`}
+                    disabled={isSubmitting}
+                    aria-label={`Desativar ${user.name}`}
+                    onClick={() => onDeactivate(user)}
+                  >
+                    Desativar
+                  </button>
+                )}
               </td>
             </tr>
           ))}
@@ -113,6 +126,7 @@ function UsersPage() {
     createUser,
     updateUser,
     assignManager,
+    setUserActive,
   } = useUsers()
 
   const [editingUserId, setEditingUserId] = useState<string | null>(null)
@@ -183,25 +197,38 @@ function UsersPage() {
     }
   }, [editingUserId])
 
+  const activeUsers = useMemo(() => users.filter((user) => !user.deactivatedAt), [users])
+  const deactivatedUsers = useMemo(() => users.filter((user) => Boolean(user.deactivatedAt)), [users])
+
   const managers = useMemo(
-    () => users.filter((user) => user.role === 'MANAGER' || user.role === 'ADMIN'),
-    [users],
+    () => activeUsers.filter((user) => user.role === 'MANAGER' || user.role === 'ADMIN'),
+    [activeUsers],
   )
 
   const hierarchyGroups = useMemo(() => {
-    const leaders = users.filter((user) => user.role === 'ADMIN' || user.role === 'MANAGER')
+    const leaders = activeUsers.filter((user) => user.role === 'ADMIN' || user.role === 'MANAGER')
     return leaders.map((root) => ({
       root,
-      team: users.filter((user) => user.managerId === root.id),
+      team: activeUsers.filter((user) => user.managerId === root.id),
     }))
-  }, [users])
+  }, [activeUsers])
+
+  // Só ADMIN desativa, nunca a própria conta; o backend ainda confere a árvore de criação.
+  const canDeactivate = (user: ManagedUser) => isAdmin && user.id !== currentUser?.userId
+
+  const onDeactivate = (user: ManagedUser) => {
+    const confirmed = window.confirm(
+      `Desativar ${user.name}? A pessoa perde o acesso ao sistema, mas o histórico de ponto é mantido e a conta pode ser reativada.`,
+    )
+    if (confirmed) void setUserActive(user.id, false)
+  }
 
   const usersWithoutManager = useMemo(
-    () => users.filter(
+    () => activeUsers.filter(
       (user) => !user.managerId
         && user.role === 'USER',
     ),
-    [users],
+    [activeUsers],
   )
 
   const onCreate = async (values: UserFormValues) => {
@@ -621,6 +648,17 @@ function UsersPage() {
                       >
                         Editar
                       </button>
+                      {canDeactivate(root) && (
+                        <button
+                          type="button"
+                          className={`${ui.buttonDanger} ${ui.buttonSmall}`}
+                          disabled={isSubmitting}
+                          aria-label={`Desativar ${root.name}`}
+                          onClick={() => onDeactivate(root)}
+                        >
+                          Desativar
+                        </button>
+                      )}
                     </header>
 
                     {team.length === 0 ? (
@@ -633,6 +671,8 @@ function UsersPage() {
                         isSubmitting={isSubmitting}
                         onEdit={setEditingUserId}
                         onAssignManager={onAssignManager}
+                        canDeactivate={canDeactivate}
+                        onDeactivate={onDeactivate}
                       />
                     )}
                   </article>
@@ -653,12 +693,61 @@ function UsersPage() {
                       isSubmitting={isSubmitting}
                       onEdit={setEditingUserId}
                       onAssignManager={onAssignManager}
+                      canDeactivate={canDeactivate}
+                      onDeactivate={onDeactivate}
                     />
                   </article>
                 )}
               </div>
             )}
           </section>
+
+          {deactivatedUsers.length > 0 && (
+            <section className={ui.panel} aria-labelledby="deactivated-title">
+              <div className={ui.panelHeader}>
+                <div>
+                  <h2 id="deactivated-title" className={ui.panelTitle}>Desativados</h2>
+                  <p className={ui.panelSubtitle}>Sem acesso ao sistema; o histórico de ponto continua guardado.</p>
+                </div>
+              </div>
+              <div className={ui.tableWrap}>
+                <table className={`${ui.table} ${styles.table}`}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Nome</th>
+                      <th scope="col">E-mail</th>
+                      <th scope="col">Papel</th>
+                      <th scope="col">Desativado em</th>
+                      {isAdmin && <th scope="col"><span className={ui.visuallyHidden}>Ações</span></th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {deactivatedUsers.map((user) => (
+                      <tr key={user.id}>
+                        <th scope="row" className={styles.nameCell}>{user.name}</th>
+                        <td className={ui.muted}>{user.email}</td>
+                        <td>{ROLE_LABELS[user.role] || user.role}</td>
+                        <td className={ui.duration}>{formatInstantDate(user.deactivatedAt)}</td>
+                        {isAdmin && (
+                          <td className={styles.actionsCell}>
+                            <button
+                              type="button"
+                              className={`${ui.button} ${ui.buttonSmall}`}
+                              disabled={isSubmitting}
+                              aria-label={`Reativar ${user.name}`}
+                              onClick={() => void setUserActive(user.id, true)}
+                            >
+                              Reativar
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </div>
       </main>
     </MainLayout>

@@ -11,7 +11,7 @@ interface UserRow extends QueryResultRow {
   daily_workload_minutes: number; standard_entry_time: string | null; standard_exit_time: string | null
   lunch_enabled: boolean; lunch_duration_minutes: number; work_days: string | null; work_start_date: string | null; hour_bank_minutes: number
   total_worked_days: number; scheduled_worked_days: number; outside_schedule_worked_days: number
-  created_at: Date; updated_at: Date
+  deactivated_at: Date | null; created_at: Date; updated_at: Date
 }
 
 const USER_COLUMNS = `
@@ -19,7 +19,7 @@ const USER_COLUMNS = `
   manager.name AS manager_name, u.created_by_id, u.daily_workload_minutes,
   u.standard_entry_time, u.standard_exit_time, u.lunch_enabled,
   u.lunch_duration_minutes, u.work_days, u.work_start_date, u.hour_bank_minutes,
-  u.total_worked_days, u.scheduled_worked_days, u.outside_schedule_worked_days, u.created_at, u.updated_at`
+  u.total_worked_days, u.scheduled_worked_days, u.outside_schedule_worked_days, u.deactivated_at, u.created_at, u.updated_at`
 
 function mapUser(row: UserRow): User {
   return {
@@ -30,7 +30,7 @@ function mapUser(row: UserRow): User {
     lunchDurationMinutes: row.lunch_duration_minutes, workDays: normalizeWorkDays(row.work_days),
     workStartDate: row.work_start_date, hourBankMinutes: row.hour_bank_minutes,
     workedDayTotals: { total: row.total_worked_days, inSchedule: row.scheduled_worked_days, outsideSchedule: row.outside_schedule_worked_days },
-    createdAt: row.created_at, updatedAt: row.updated_at,
+    deactivatedAt: row.deactivated_at, createdAt: row.created_at, updatedAt: row.updated_at,
   }
 }
 
@@ -122,6 +122,23 @@ export class UserRepository {
       throw error
     } finally { client.release() }
     return (await this.findUserById(user.id))!
+  }
+
+  /** Marca (ou desmarca) a conta como desativada e devolve o usuário atualizado. */
+  async setDeactivated(id: string, deactivated: boolean): Promise<User> {
+    await this.pool.query(
+      `UPDATE users SET deactivated_at = CASE WHEN $2 THEN COALESCE(deactivated_at, NOW()) ELSE NULL END, updated_at = NOW()
+       WHERE id = $1`,
+      [id, deactivated],
+    )
+    return (await this.findUserById(id))!
+  }
+
+  async countActiveDirectReports(managerId: string): Promise<number> {
+    const result = await this.pool.query<{ total: string }>(
+      'SELECT COUNT(*) AS total FROM users WHERE manager_id = $1 AND deactivated_at IS NULL', [managerId],
+    )
+    return Number(result.rows[0]?.total ?? 0)
   }
 
   async listCreatedSubtree(rootId: string): Promise<User[]> {

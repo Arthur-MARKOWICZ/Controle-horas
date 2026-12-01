@@ -25,6 +25,10 @@ export class ForbiddenError extends AppError {
   constructor(message = 'You do not have permission to perform this operation') { super(message, 403, 'FORBIDDEN') }
 }
 
+export class AccountDeactivatedError extends AppError {
+  constructor() { super('Account is deactivated', 403, 'ACCOUNT_DEACTIVATED') }
+}
+
 export class NotFoundError extends AppError {
   constructor(message: string) { super(message, 404, 'NOT_FOUND') }
 }

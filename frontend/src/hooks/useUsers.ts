@@ -93,6 +93,27 @@ export function useUsers() {
     }
   }, [loadUsers])
 
+  /** Desativa (active=false) ou reativa a conta; o histórico de ponto é sempre preservado. */
+  const setUserActive = useCallback(async (userId: string, active: boolean) => {
+    setIsSubmitting(true)
+    setError('')
+    setMessage('')
+    try {
+      const response = active ? await userService.reactivateUser(userId) : await userService.deactivateUser(userId)
+      if (!response.success || !response.data) {
+        throw new Error(response.message || 'Unable to change user status')
+      }
+      setMessage(active ? 'Usuário reativado.' : 'Usuário desativado. O histórico de ponto foi mantido.')
+      await loadUsers()
+      return true
+    } catch (requestError) {
+      setError(await getErrorMessage(requestError, 'Unable to change user status'))
+      return false
+    } finally {
+      setIsSubmitting(false)
+    }
+  }, [loadUsers])
+
   return {
     users,
     isLoading,
@@ -103,5 +124,6 @@ export function useUsers() {
     createUser,
     updateUser,
     assignManager,
+    setUserActive,
   }
 }
