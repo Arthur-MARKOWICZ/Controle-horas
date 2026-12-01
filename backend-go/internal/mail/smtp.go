@@ -43,7 +43,7 @@ type SMTPPasswordResetSender struct {
 }
 
 func NewSMTPPasswordResetSender(smtpURL, from string) (*SMTPPasswordResetSender, error) {
-	parsed, err := url.Parse(smtpURL)
+	parsed, err := parseSMTPURL(smtpURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse SMTP_URL: %w", err)
 	}
@@ -54,10 +54,11 @@ func NewSMTPPasswordResetSender(smtpURL, from string) (*SMTPPasswordResetSender,
 	if host == "" {
 		return nil, errors.New("SMTP_URL must include a host")
 	}
-	sender, err := netmail.ParseAddress(from)
+	sender, err := parseSMTPFrom(from)
 	if err != nil {
 		return nil, fmt.Errorf("parse SMTP_FROM: %w", err)
 	}
+	from = sender.String()
 	secure := parsed.Scheme == "smtps"
 	port := parsed.Port()
 	if port == "" {
@@ -165,4 +166,49 @@ func randomID() string {
 		panic(err)
 	}
 	return hex.EncodeToString(bytes)
+}
+
+// parseSMTPURL accepts nodemailer-style URLs, including app passwords pasted with spaces.
+func parseSMTPURL(raw string) (*url.URL, error) {
+	parsed, err := url.Parse(raw)
+	if err == nil {
+		return parsed, nil
+	}
+	return url.Parse(encodeSMTPUserinfoSpaces(raw))
+}
+
+func encodeSMTPUserinfoSpaces(raw string) string {
+	schemeSep := strings.Index(raw, "://")
+	if schemeSep < 0 {
+		return raw
+	}
+	rest := raw[schemeSep+3:]
+	at := strings.LastIndex(rest, "@")
+	if at < 0 {
+		return raw
+	}
+	return raw[:schemeSep+3] + strings.ReplaceAll(rest[:at], " ", "%20") + "@" + rest[at+1:]
+}
+
+// parseSMTPFrom accepts "email@host" or "Name <email@host>", and also the nodemailer-friendly
+// "Name email@host" form that Go's net/mail rejects with "no angle-addr".
+func parseSMTPFrom(from string) (*netmail.Address, error) {
+	trimmed := strings.TrimSpace(from)
+	for len(trimmed) >= 2 && trimmed[0] == trimmed[len(trimmed)-1] && (trimmed[0] == '"' || trimmed[0] == '\'') {
+		trimmed = strings.TrimSpace(trimmed[1 : len(trimmed)-1])
+	}
+	sender, err := netmail.ParseAddress(trimmed)
+	if err == nil {
+		return sender, nil
+	}
+	space := strings.LastIndex(trimmed, " ")
+	if space < 0 {
+		return nil, err
+	}
+	name := strings.Trim(strings.TrimSpace(trimmed[:space]), "\"'")
+	email := strings.Trim(strings.TrimSpace(trimmed[space+1:]), "\"'<>")
+	if name == "" || !strings.Contains(email, "@") {
+		return nil, err
+	}
+	return netmail.ParseAddress(fmt.Sprintf("%s <%s>", name, email))
 }

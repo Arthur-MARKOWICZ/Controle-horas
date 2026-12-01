@@ -107,7 +107,8 @@ jobs:
           set -euo pipefail
           umask 077
           env_file=$(mktemp)
-          trap 'rm -f "$env_file"' EXIT
+          smtp_normalized=$(mktemp)
+          trap 'rm -f "$env_file" "$smtp_normalized"' EXIT
           for name in BACKEND_IMAGE FRONTEND_IMAGE DATABASE_URL DB_USERNAME DB_PASSWORD POSTGRES_DB JWT_ACCESS_SECRET JWT_REFRESH_SECRET SMTP_URL SMTP_FROM APP_DOMAIN; do
             value=${!name}
             if test -z "$value"; then
@@ -123,7 +124,8 @@ jobs:
             printf "APP_DOMAIN must be a bare lowercase hostname (no scheme, no underscore): %s\n" "$APP_DOMAIN" >&2
             exit 1
           fi
-          node <<'NODE'
+          SMTP_NORMALIZED_FILE="$smtp_normalized" node <<'NODE'
+          const fs = require('fs')
           let databaseUrl
           try {
             databaseUrl = new URL(process.env.DATABASE_URL)
@@ -145,7 +147,46 @@ jobs:
           if (database !== process.env.POSTGRES_DB) {
             throw new Error('DATABASE_URL database must match POSTGRES_DB')
           }
+
+          // Normalize SMTP secrets that nodemailer accepted but Go's net/url rejects.
+          let smtpUrl = process.env.SMTP_URL
+          const schemeSep = smtpUrl.indexOf('://')
+          const at = smtpUrl.lastIndexOf('@')
+          if (schemeSep >= 0 && at > schemeSep) {
+            const userinfo = smtpUrl.slice(schemeSep + 3, at)
+            if (userinfo.includes(' ')) {
+              smtpUrl = smtpUrl.slice(0, schemeSep + 3) + userinfo.replaceAll(' ', '%20') + smtpUrl.slice(at)
+            }
+          }
+          let smtpFrom = process.env.SMTP_FROM.trim()
+          while (
+            smtpFrom.length >= 2 &&
+            ((smtpFrom.startsWith('"') && smtpFrom.endsWith('"')) ||
+              (smtpFrom.startsWith("'") && smtpFrom.endsWith("'")))
+          ) {
+            smtpFrom = smtpFrom.slice(1, -1).trim()
+          }
+          if (!smtpFrom.includes('<')) {
+            const emailMatch = smtpFrom.match(/([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})/)
+            if (emailMatch) {
+              const email = emailMatch[1]
+              const name = smtpFrom.slice(0, emailMatch.index).trim().replace(/^["']+|["']+$/g, '')
+              smtpFrom = name ? `${name} <${email}>` : email
+            }
+          }
+          try {
+            // eslint-disable-next-line no-new
+            new URL(smtpUrl)
+          } catch {
+            throw new Error('SMTP_URL must be a valid smtp:// or smtps:// URL')
+          }
+          fs.writeFileSync(
+            process.env.SMTP_NORMALIZED_FILE,
+            `export SMTP_URL=${JSON.stringify(smtpUrl)}\nexport SMTP_FROM=${JSON.stringify(smtpFrom)}\n`,
+          )
           NODE
+          # shellcheck disable=SC1090
+          source "$smtp_normalized"
           write_env() {
             local key="$1" value="$2" escaped
             escaped=${value//\\/\\\\}

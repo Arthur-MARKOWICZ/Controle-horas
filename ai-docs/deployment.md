@@ -20,7 +20,7 @@ Os logs usam três arquivos rotacionados de 10 MB. Nginx serve a SPA, aplica fal
 | --- | --- |
 | `VPS_HOST`, `VPS_USER`, `VPS_PORT`, `VPS_SSH_KEY` | Acesso SSH à VPS da Hostinger (chave privada dedicada ao deploy). |
 | `APP_DOMAIN` | `controle-de-horas.arthurmlopes.systems` (sem `https://`, sem `_`). Define `PUBLIC_APP_URL=https://APP_DOMAIN`. |
-| `SMTP_URL`, `SMTP_FROM` | Envio de e-mail (recuperação de senha). |
+| `SMTP_URL`, `SMTP_FROM` | Envio de e-mail (recuperação de senha). `SMTP_URL` no formato `smtp://user:pass@host:587` (senha de app do Gmail sem espaços, ou com espaços como `%20`). `SMTP_FROM` como `Nome <email@dominio>` ou só o e-mail, sem aspas extras no secret. |
 | `DATABASE_URL` | URL PostgreSQL usada pelo backend, apontando para o host Compose `postgres`. |
 | `DB_USERNAME`, `DB_PASSWORD`, `POSTGRES_DB` | Inicialização e backup do PostgreSQL. |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Secrets diferentes, cada um com pelo menos 32 bytes. |
