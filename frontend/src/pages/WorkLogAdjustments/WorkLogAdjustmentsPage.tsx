@@ -52,8 +52,9 @@ function WorkLogAdjustmentsPage() {
   const [filterError, setFilterError] = useState('')
 
   useEffect(() => {
-    if (!userId && users.length) setUserId(users[0]!.id)
-  }, [userId, users])
+    // Functional update: a user picked before this effect runs must not be overwritten by the default.
+    if (users.length) setUserId((current) => current || users[0]!.id)
+  }, [users])
 
   const loadHistory = useCallback(async (targetId: string, range: DateRange, nextOffset: number) => {
     if (!targetId) return
