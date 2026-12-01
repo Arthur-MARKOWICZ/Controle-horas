@@ -1,4 +1,4 @@
-name: Deploy TypeScript stack
+name: Deploy production stack
 
 on:
   workflow_run:
@@ -42,8 +42,8 @@ jobs:
           echo "frontend=${root}/frontend:${DEPLOY_SHA}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
-          context: .
-          file: backend/Dockerfile
+          context: backend-go
+          file: backend-go/Dockerfile
           push: true
           tags: ${{ steps.names.outputs.backend }}
           cache-from: type=gha,scope=backend
@@ -225,7 +225,7 @@ jobs:
           APP_DOMAIN: ${{ secrets.APP_DOMAIN }}
         run: |
           set -euo pipefail
-          ssh controle-horas 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml run --rm backend npm run migrate'
+          ssh controle-horas 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml run --rm backend migrate'
           ssh controle-horas 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml up -d --remove-orphans'
           # The container answers on loopback; TLS lives in the VPS's shared
           # Nginx (infra/nginx/install-https.sh), installed once per domain.

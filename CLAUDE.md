@@ -20,13 +20,19 @@ Cada workspace (`backend/`, `frontend/`, `mobile/`) tem seu próprio `package.js
 Há um `package.json` na raiz que existe apenas para o Lefthook. Depois de clonar, rode `npm install` na raiz uma vez: o script `prepare` instala o hook de `pre-commit`, que roda lint e testes unitários **só dos workspaces cujos arquivos entraram no commit**. Os testes de integração PostgreSQL ficam de fora do hook de propósito — eles são pulados sem `TEST_DATABASE_URL`, e exigir um banco de pé para commitar faria todo mundo usar `--no-verify`. Para rodar o hook sem commitar: `npm run hooks:run`.
 
 ```bash
-# backend
+# backend (Fastify/TypeScript — rollback; npm run migrate é só deste workspace)
 npm run dev            # tsx --watch em src/server.ts
 npm run migrate:dev    # aplica V1..Vn a partir do TypeScript
 npm run lint           # oxlint
 npm run typecheck
 npm test               # vitest run
 npm run build          # tsc -p tsconfig.build.json
+
+# backend-go (imagem de produção)
+go vet ./...
+go test ./...          # integração com TEST_DATABASE_URL
+go run ./cmd/migrate   # local; no container: docker compose run --rm backend migrate
+go build -o /tmp/server ./cmd/server && go build -o /tmp/migrate ./cmd/migrate
 
 # frontend
 npm run dev
@@ -57,11 +63,11 @@ Stack completa local (web + API em `http://localhost:8080`, Swagger em `/swagger
 docker compose -f docker-compose.local.yml up --build
 ```
 
-Antes de entregar qualquer mudança: lint, typecheck, testes e build do workspace afetado. O CI (`.github/workflows/ci.yml`) roda em todo push e em todo pull request: lint, typecheck, testes, build e imagens Docker nos três workspaces, com PostgreSQL 16 real no backend e a suíte Playwright num job próprio. Reprova o frontend se o JS inicial gzipado passar de 100 KiB.
+Antes de entregar qualquer mudança: lint, typecheck, testes e build do workspace afetado. O CI (`.github/workflows/ci.yml`) roda em todo push e em todo pull request: lint, typecheck, testes, build e imagens Docker nos três workspaces, com PostgreSQL 16 real no backend TypeScript e no job `backend-go`, e a suíte Playwright num job próprio. A imagem publicada como `BACKEND_IMAGE` é a Go (`backend-go/Dockerfile`). Reprova o frontend se o JS inicial gzipado passar de 100 KiB.
 
 ## Arquitetura
 
-Monorepo de quatro partes: `backend/` (Fastify), `frontend/` (React SPA), `mobile/` (Expo, JavaScript) e infra (`nginx/`, `docker-compose.*.yml`, `load/`). Em produção só o Nginx expõe porta: ele serve a SPA e faz proxy de `/api/`, `/health`, `/ready`, `/actuator/health` e das rotas OpenAPI para o backend na rede privada do Compose.
+Monorepo: `backend/` (Fastify, rollback), `backend-go/` (API de produção), `frontend/` (React SPA), `mobile/` (Expo, JavaScript) e infra (`nginx/`, `docker-compose.*.yml`, `load/`). Em produção só o Nginx expõe porta: ele serve a SPA e faz proxy de `/api/`, `/health`, `/ready`, `/actuator/health` e das rotas OpenAPI para o backend Go na rede privada do Compose.
 
 ### Backend
 
@@ -79,7 +85,7 @@ Toda resposta pública usa o envelope `{ success, message, data }` com status HT
 
 ### Migrations
 
-`src/database/migrations/V<n>__descricao.sql`, aplicadas em ordem numérica pelo runner em `src/database/migrate.ts` (lock consultivo, uma transação por migration). Não existe Flyway na stack atual, apesar do que dizem as regras antigas em `.cursor/`. Nunca editar uma migration já aplicada: criar a próxima. O `Dockerfile` copia os `.sql` para junto do JS compilado, e `npm run migrate` roda a versão de `dist/`.
+`src/database/migrations/V<n>__descricao.sql`, aplicadas em ordem numérica pelo runner em `src/database/migrate.ts` (lock consultivo, uma transação por migration). Não existe Flyway na stack atual, apesar do que dizem as regras antigas em `.cursor/`. Nunca editar uma migration já aplicada: criar a próxima. `npm run migrate` é só o backend TypeScript (`dist/`). Em produção o runner é o binário Go: `go run ./cmd/migrate` no workspace `backend-go/`, ou `docker compose -f docker-compose.prod.yml run --rm backend migrate` no container.
 
 ### Sessões
 

@@ -6,11 +6,11 @@ Monorepo para registro de jornada, pausas, almoço, histórico, banco de horas, 
 
 | Camada | Tecnologias |
 | --- | --- |
-| API | Node.js 24 LTS, TypeScript strict, Fastify 5 e SQL explícito com `pg` |
+| API | Go 1.22 em produção; Fastify 5 / TypeScript strict (`backend/`) permanece no repositório para rollback |
 | Web | React 19, TypeScript, Vite, React Router e React Hook Form |
 | Mobile | React Native/Expo em JavaScript |
 | Dados | PostgreSQL 16 e migrations SQL V1–V13 |
-| Produção | Nginx Alpine, backend Node Alpine e PostgreSQL Alpine |
+| Produção | Nginx Alpine, backend Go Alpine e PostgreSQL Alpine |
 
 O backend segue `Route → Handler → Service → Repository → PostgreSQL`. Não há ORM, container de DI, Redis, PM2 ou servidor Node para o React. O diretório `back-end/Controle_horas` contém temporariamente a versão Spring usada para comparação e rollback; sua remoção depende do cutover validado.
 
