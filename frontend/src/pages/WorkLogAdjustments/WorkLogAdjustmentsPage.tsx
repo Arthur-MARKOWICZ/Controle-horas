@@ -8,6 +8,7 @@ import Pagination from '../../components/Pagination/Pagination'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { formatInstantTime, formatShortDate, formatSignedDuration, getCurrentMonthRange } from '../../utils/formatTime'
 import type { HistoryData, WorkLog } from '../../types/api'
+import ui from '../../styles/ui.module.css'
 import styles from './WorkLogAdjustmentsPage.module.css'
 
 interface FormValues { entryAt: string; exitAt: string }
@@ -158,64 +159,105 @@ function WorkLogAdjustmentsPage() {
 
   const logs = history?.days.flatMap((day) => day.workLogs.map((log) => ({ date: day.date, log }))) ?? []
 
-  return <MainLayout><main className={styles.page}>
-    <header className={styles.header}>
-      <h1>Ajustes de ponto</h1>
-      <p>{isAdmin ? 'Crie registros esquecidos, corrija entrada e saída ou recalcule o banco de horas.' : 'Recalcule o banco de horas dos usuários do seu time.'}</p>
+  const feedback = error || message
+
+  return <MainLayout><main className={ui.page}>
+    <header className={ui.pageHeader}>
+      <div>
+        <h1 className={ui.pageTitle}>Ajustes de ponto</h1>
+        <p className={ui.pageSubtitle}>{isAdmin ? 'Crie registros esquecidos, corrija entrada e saída ou recalcule o banco de horas.' : 'Recalcule o banco de horas dos usuários do seu time.'}</p>
+      </div>
     </header>
-    <section className={styles.card}>
-      <label htmlFor="adjustment-user">Usuário
-        <select id="adjustment-user" value={userId} disabled={loadingUsers || submitting} onChange={(event) => selectUser(event.target.value)}>
-          {users.map((user) => <option key={user.id} value={user.id}>{user.name} — {user.email}</option>)}
-        </select>
-      </label>
-      {usersError && <p className={styles.error} role="alert">{usersError}</p>}
-    </section>
-    <section className={styles.card} aria-label="Recálculo do banco de horas">
-      <div className={styles.cardHeader}>
-        <div><h2>Banco de horas</h2><p className={styles.hint}>Recalcula todos os lançamentos do usuário e substitui o saldo armazenado.</p></div>
-        <button type="button" disabled={submitting || loadingHistory || !userId} onClick={() => void recalculateHourBank()}>{submitting ? 'Recalculando...' : 'Recalcular banco de horas'}</button>
+    <div className={ui.stack}>
+      <section className={ui.panel} aria-label="Usuário e período">
+        <form className={`${ui.form} ${styles.filterForm}`} onSubmit={applyFilter}>
+          <label className={`${ui.field} ${styles.userField}`} htmlFor="adjustment-user"><span className={ui.label}>Usuário</span>
+            <select className={ui.input} id="adjustment-user" value={userId} disabled={loadingUsers || submitting} onChange={(event) => selectUser(event.target.value)}>
+              {users.map((user) => <option key={user.id} value={user.id}>{user.name} — {user.email}</option>)}
+            </select>
+          </label>
+          <label className={ui.field} htmlFor="adjustment-start-date"><span className={ui.label}>Data inicial</span>
+            <input className={ui.input} id="adjustment-start-date" type="date" value={startDate} disabled={loadingHistory || submitting} onChange={(event) => setStartDate(event.target.value)} />
+          </label>
+          <label className={ui.field} htmlFor="adjustment-end-date"><span className={ui.label}>Data final</span>
+            <input className={ui.input} id="adjustment-end-date" type="date" value={endDate} disabled={loadingHistory || submitting} onChange={(event) => setEndDate(event.target.value)} />
+          </label>
+          <button className={ui.button} type="submit" disabled={loadingHistory || submitting || !userId}>{loadingHistory ? 'Carregando...' : 'Filtrar registros'}</button>
+        </form>
+        <p className={`${ui.panelSubtitle} ${styles.hint}`}>Escolha o período para localizar registros importados ou ajustar lançamentos anteriores.</p>
+        {usersError && <p className={`${ui.fieldError} ${styles.hint}`} role="alert">{usersError}</p>}
+        {filterError && <p className={`${ui.fieldError} ${styles.hint}`} role="alert">{filterError}</p>}
+      </section>
+
+      {feedback && <p className={error ? ui.error : ui.success} role={error ? 'alert' : 'status'}>{feedback}</p>}
+
+      <div className={styles.recalculations}>
+        <section className={`${ui.panel} ${styles.recalculation}`} aria-label="Recálculo do banco de horas">
+          <div>
+            <h2 className={ui.panelTitle}>Banco de horas</h2>
+            <p className={ui.panelSubtitle}>Recalcula todos os lançamentos do usuário e substitui o saldo armazenado.</p>
+          </div>
+          <div className={ui.formActions}>
+            <button className={ui.button} type="button" disabled={submitting || loadingHistory || !userId} onClick={() => void recalculateHourBank()}>{submitting ? 'Recalculando...' : 'Recalcular banco de horas'}</button>
+          </div>
+        </section>
+        <section className={`${ui.panel} ${styles.recalculation}`} aria-label="Recálculo dos dias trabalhados">
+          <div>
+            <h2 className={ui.panelTitle}>Dias trabalhados</h2>
+            <p className={ui.panelSubtitle}>Recalcula os totais absolutos de dias dentro e fora da jornada.</p>
+          </div>
+          <div className={ui.formActions}>
+            <button className={ui.button} type="button" disabled={submitting || loadingHistory || !userId} onClick={() => void recalculateWorkedDays()}>{submitting ? 'Recalculando...' : 'Recalcular totais de dias'}</button>
+            <Link className={ui.button} to="/settings/work-logs/outside-schedule">Ver dias fora da jornada</Link>
+          </div>
+        </section>
       </div>
-      {(error || message) && <p className={error ? styles.error : styles.success} role={error ? 'alert' : 'status'}>{error || message}</p>}
-    </section>
-    <section className={styles.card} aria-label="Recálculo dos dias trabalhados">
-      <div className={styles.cardHeader}>
-        <div><h2>Dias trabalhados</h2><p className={styles.hint}>Recalcula os totais absolutos de dias dentro e fora da jornada.</p></div>
-        <button type="button" disabled={submitting || loadingHistory || !userId} onClick={() => void recalculateWorkedDays()}>{submitting ? 'Recalculando...' : 'Recalcular totais de dias'}</button>
-      </div>
-      <Link className={styles.secondaryButton} to="/settings/work-logs/outside-schedule">Ver dias fora da jornada</Link>
-    </section>
-    <section className={styles.card} aria-label="Filtro de período">
-      <form className={styles.filterForm} onSubmit={applyFilter}>
-        <label htmlFor="adjustment-start-date">Data inicial
-          <input id="adjustment-start-date" type="date" value={startDate} disabled={loadingHistory || submitting} onChange={(event) => setStartDate(event.target.value)} />
-        </label>
-        <label htmlFor="adjustment-end-date">Data final
-          <input id="adjustment-end-date" type="date" value={endDate} disabled={loadingHistory || submitting} onChange={(event) => setEndDate(event.target.value)} />
-        </label>
-        <div className={styles.filterActions}><button type="submit" disabled={loadingHistory || submitting || !userId}>{loadingHistory ? 'Carregando...' : 'Filtrar registros'}</button></div>
-      </form>
-      <p className={styles.hint}>Escolha o período para localizar registros importados ou ajustar lançamentos anteriores.</p>
-      {filterError && <p className={styles.error} role="alert">{filterError}</p>}
-    </section>
-    {isAdmin && <section className={styles.card}>
-      <div className={styles.cardHeader}><h2>{editing ? 'Editar registro' : 'Novo registro'}</h2>{editing && <button className={styles.secondaryButton} type="button" onClick={startCreate}>Cancelar edição</button>}</div>
-      <form className={styles.form} onSubmit={submit}>
-        <label>Entrada<input type="datetime-local" value={form.entryAt} required disabled={submitting || !userId} onChange={(event) => setForm({ ...form, entryAt: event.target.value })} /></label>
-        <label>Saída<input type="datetime-local" value={form.exitAt} required disabled={submitting || !userId} onChange={(event) => setForm({ ...form, exitAt: event.target.value })} /></label>
-        <div className={styles.actions}><button type="submit" disabled={submitting || !userId}>{submitting ? 'Salvando...' : editing ? 'Salvar alteração' : 'Criar registro'}</button></div>
-      </form>
-      <p className={styles.hint}>Os horários são interpretados no fuso de São Paulo. Registros não podem se sobrepor.</p>
-    </section>}
-    <section className={styles.card}>
-      <div className={styles.cardHeader}><h2>Registros de {activeRange.startDate} a {activeRange.endDate}</h2>{loadingHistory && <span>Carregando...</span>}</div>
-      {history && <p className={styles.hint}>Banco de horas atual: {formatSignedDuration(history.hourBankMinutes)}</p>}
-      {!loadingHistory && logs.length === 0 && <p className={styles.hint}>Nenhum registro encontrado neste período.</p>}
-      {logs.length > 0 && <div className={styles.tableWrapper}><table><thead><tr><th>Data</th><th>Entrada</th><th>Saída</th>{isAdmin && <th />}</tr></thead><tbody>
-        {logs.map(({ date, log }) => <tr key={`${date}-${log.id}`}><td>{formatShortDate(date)}</td><td>{formatInstantTime(log.entryAt)}</td><td>{formatInstantTime(log.exitAt)}</td>{isAdmin && <td><div className={styles.rowActions}><button className={styles.secondaryButton} type="button" disabled={!log.exitAt || submitting} onClick={() => startEdit(log)}>Editar</button><button className={styles.deleteButton} type="button" disabled={!log.exitAt || submitting} onClick={() => void remove(log)}>Excluir</button></div></td>}</tr>)}
-      </tbody></table></div>}
-      <Pagination pagination={history?.pagination} disabled={loadingHistory || submitting} onPageChange={setOffset} />
-    </section>
+
+      {isAdmin && <section className={ui.panel} aria-label={editing ? 'Editar registro' : 'Novo registro'}>
+        <div className={ui.panelHeader}>
+          <div>
+            <h2 className={ui.panelTitle}>{editing ? 'Editar registro' : 'Novo registro'}</h2>
+            <p className={ui.panelSubtitle}>Os horários são interpretados no fuso de São Paulo. Registros não podem se sobrepor.</p>
+          </div>
+        </div>
+        <form className={ui.form} onSubmit={submit}>
+          <div className={ui.fieldRow}>
+            <label className={ui.field}><span className={ui.label}>Entrada</span><input className={`${ui.input} ${styles.timeInput}`} type="datetime-local" value={form.entryAt} required disabled={submitting || !userId} onChange={(event) => setForm({ ...form, entryAt: event.target.value })} /></label>
+            <label className={ui.field}><span className={ui.label}>Saída</span><input className={`${ui.input} ${styles.timeInput}`} type="datetime-local" value={form.exitAt} required disabled={submitting || !userId} onChange={(event) => setForm({ ...form, exitAt: event.target.value })} /></label>
+          </div>
+          <div className={ui.formActions}>
+            <button className={ui.buttonPrimary} type="submit" disabled={submitting || !userId}>{submitting ? 'Salvando...' : editing ? 'Salvar alteração' : 'Criar registro'}</button>
+            {editing && <button className={ui.button} type="button" onClick={startCreate}>Cancelar edição</button>}
+          </div>
+        </form>
+      </section>}
+
+      <section className={ui.panel} aria-label="Registros do período">
+        <div className={ui.panelHeader}>
+          <div>
+            <h2 className={ui.panelTitle}>Registros de {formatShortDate(activeRange.startDate)} a {formatShortDate(activeRange.endDate)}</h2>
+            {history && <p className={ui.panelSubtitle}>Banco de horas atual: <span className={`${ui.duration} ${history.hourBankMinutes < 0 ? ui.late : ''}`}>{formatSignedDuration(history.hourBankMinutes)}</span></p>}
+          </div>
+          {loadingHistory && <span className={ui.muted}>Carregando...</span>}
+        </div>
+        {!loadingHistory && logs.length === 0 && <p className={ui.empty}>Nenhum registro encontrado neste período.</p>}
+        {logs.length > 0 && <div className={ui.tableWrap}><table className={ui.table}>
+          <thead><tr><th scope="col">Data</th><th scope="col">Entrada</th><th scope="col">Saída</th>{isAdmin && <th scope="col"><span className={ui.visuallyHidden}>Ações</span></th>}</tr></thead>
+          <tbody>
+            {logs.map(({ date, log }) => <tr key={`${date}-${log.id}`}>
+              <td>{formatShortDate(date)}</td>
+              <td className={ui.time}>{formatInstantTime(log.entryAt)}</td>
+              <td className={log.exitAt ? ui.time : `${ui.time} ${ui.waiting}`}>{log.exitAt ? formatInstantTime(log.exitAt) : '--:--'}</td>
+              {isAdmin && <td><div className={styles.rowActions}>
+                <button className={`${ui.button} ${ui.buttonSmall}`} type="button" disabled={!log.exitAt || submitting} onClick={() => startEdit(log)}>Editar</button>
+                <button className={`${ui.buttonDanger} ${ui.buttonSmall}`} type="button" disabled={!log.exitAt || submitting} onClick={() => void remove(log)}>Excluir</button>
+              </div></td>}
+            </tr>)}
+          </tbody>
+        </table></div>}
+        <Pagination pagination={history?.pagination} disabled={loadingHistory || submitting} onPageChange={setOffset} />
+      </section>
+    </div>
   </main></MainLayout>
 }
 

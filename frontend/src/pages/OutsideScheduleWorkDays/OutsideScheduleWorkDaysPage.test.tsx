@@ -40,7 +40,10 @@ describe('OutsideScheduleWorkDaysPage', () => {
     const user = userEvent.setup()
     renderPage()
 
-    expect(await screen.findByText('15/08/2026 · 9h00')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Dias fora da escala' })).toBeInTheDocument()
+    expect(await screen.findByText('15/08/2026')).toBeInTheDocument()
+    expect(screen.getByText('9h00')).toBeInTheDocument()
+    expect(screen.getByText('08:00 – 17:00')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Editar' }))
     await user.clear(screen.getByLabelText('Entrada'))
     await user.type(screen.getByLabelText('Entrada'), '2026-08-15T08:10')
@@ -55,8 +58,16 @@ describe('OutsideScheduleWorkDaysPage', () => {
     useAuthMock.mockReturnValue({ isAdmin: false })
     renderPage()
 
-    expect(await screen.findByText('15/08/2026 · 9h00')).toBeInTheDocument()
+    expect(await screen.findByText('15/08/2026')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
+  })
+
+  it('shows an empty message when no day is outside the schedule', async () => {
+    getDaysMock.mockResolvedValue({ success: true, data: { days: [], pagination: { limit: 10, offset: 0, total: 0 } } })
+    renderPage()
+
+    expect(await screen.findByText('Nenhum dia fora da escala foi encontrado.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })

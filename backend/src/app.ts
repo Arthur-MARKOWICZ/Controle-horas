@@ -176,7 +176,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     const token = bearer(request)
     if (!token) throw new UnauthorizedError()
     const claims = auth.verifyAccess(token)
-    request.authUser = await users.byId(claims.sub)
+    request.authUser = auth.requireActive(await users.byId(claims.sub))
   }
   const actor = (request: FastifyRequest): User => {
     if (!request.authUser) throw new UnauthorizedError()
@@ -332,6 +332,12 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     preHandler: authenticate,
     schema: { params: idParams(), body: { type: 'object', additionalProperties: false, required: ['managerId'], properties: { managerId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } } } },
   }, async (request) => ok('Manager assigned successfully', await users.assignManager(actor(request), request.params.userId, request.body.managerId)))
+  app.post<{ Params: { userId: string } }>('/api/users/:userId/deactivate', {
+    preHandler: authenticate, schema: { params: idParams() },
+  }, async (request) => ok('User deactivated successfully', await users.deactivate(actor(request), request.params.userId)))
+  app.post<{ Params: { userId: string } }>('/api/users/:userId/reactivate', {
+    preHandler: authenticate, schema: { params: idParams() },
+  }, async (request) => ok('User reactivated successfully', await users.reactivate(actor(request), request.params.userId)))
   app.get<{ Params: { userId: string } }>('/api/users/:userId/dashboard', {
     preHandler: authenticate, schema: { params: idParams() },
   }, async (request) => ok('Dashboard retrieved successfully', await workLogs.dashboard(await users.requireAccess(actor(request), request.params.userId))))

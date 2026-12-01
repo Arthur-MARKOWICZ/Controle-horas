@@ -1,0 +1,47 @@
+/* Cartão de ponto: primeira coluna fixa ao rolar na horizontal. */
+.card tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.card thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.card tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.weekday {
+  display: inline-block;
+  min-width: 2.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-transform: capitalize;
+}
+
+.date {
+  font-weight: 600;
+}
+
+.dayNote {
+  display: block;
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 42rem) {
+  .card tbody th {
+    white-space: normal;
+    min-width: 7rem;
+  }
+}

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import MainLayout from '../../layouts/MainLayout'
 import WorkDaysField from '../../components/WorkDaysField/WorkDaysField'
 import { useDashboard } from '../../hooks/useDashboard'
 import { formatTimeInput, formatWorkload } from '../../utils/formatTime'
 import { DEFAULT_WORK_DAYS, normalizeWorkDays } from '../../utils/workDays'
+import ui from '../../styles/ui.module.css'
 import styles from './ScheduleSettingsPage.module.css'
 
 interface ScheduleFormValues {
@@ -71,7 +71,7 @@ function ScheduleSettingsPage() {
   if (isLoading) {
     return (
       <MainLayout>
-        <main className={styles.centered}><p>Carregando jornada...</p></main>
+        <main className={ui.centered}><p>Carregando jornada...</p></main>
       </MainLayout>
     )
   }
@@ -79,83 +79,102 @@ function ScheduleSettingsPage() {
   if (!dashboard) {
     return (
       <MainLayout>
-        <main className={styles.centered}>
-          <p role="alert">{error || 'Não foi possível carregar a jornada.'}</p>
+        <main className={ui.centered}>
+          <p className={ui.error} role="alert">{error || 'Não foi possível carregar a jornada.'}</p>
         </main>
       </MainLayout>
     )
   }
 
+  const fieldErrorMessage = errors.standardEntryTime?.message
+    || errors.standardExitTime?.message
+    || errors.lunchDurationMinutes?.message
+    || workDaysError
+
   return (
     <MainLayout>
-      <main className={styles.page}>
-        <header className={styles.header}>
-          <h1>Jornada de trabalho</h1>
-          <p className={styles.description}>
-            Configure horários, almoço e dias úteis. A carga líquida atual é{' '}
-            {formatWorkload(dashboard.dailyWorkloadMinutes)}.
-          </p>
-          <Link className={styles.backLink} to="/">Voltar ao Dashboard</Link>
+      <main className={`${ui.page} ${styles.page}`}>
+        <header className={ui.pageHeader}>
+          <div>
+            <h1 className={ui.pageTitle}>Jornada</h1>
+            <p className={ui.pageSubtitle}>
+              Horários, almoço e dias úteis. Carga líquida atual:{' '}
+              <span className={ui.duration}>{formatWorkload(dashboard.dailyWorkloadMinutes)}</span>.
+            </p>
+          </div>
         </header>
 
-        <section className={styles.card} aria-labelledby="schedule-title">
-          <h2 id="schedule-title">Configuração completa</h2>
-          <form className={styles.form} onSubmit={handleSubmit(onSubmit)}>
-            <div className={styles.timeFields}>
-              <label htmlFor="scheduleEntryTime">
-                Entrada padrão
+        <section className={ui.panel} aria-labelledby="schedule-title">
+          <div className={ui.panelHeader}>
+            <h2 id="schedule-title" className={ui.panelTitle}>Horário de trabalho</h2>
+          </div>
+          <form className={ui.form} onSubmit={handleSubmit(onSubmit)}>
+            <div className={ui.fieldRow}>
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor="scheduleEntryTime">Entrada padrão</label>
                 <input
                   id="scheduleEntryTime"
                   type="time"
+                  className={`${ui.input} ${styles.timeInput} ${errors.standardEntryTime ? ui.inputError : ''}`}
+                  aria-invalid={Boolean(errors.standardEntryTime)}
                   disabled={isSubmitting}
                   {...register('standardEntryTime', { required: 'Informe o horário de entrada.' })}
                 />
-              </label>
-              <label htmlFor="scheduleExitTime">
-                Saída padrão
+              </div>
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor="scheduleExitTime">Saída padrão</label>
                 <input
                   id="scheduleExitTime"
                   type="time"
+                  className={`${ui.input} ${styles.timeInput} ${errors.standardExitTime ? ui.inputError : ''}`}
+                  aria-invalid={Boolean(errors.standardExitTime)}
                   disabled={isSubmitting}
                   {...register('standardExitTime', { required: 'Informe o horário de saída.' })}
                 />
-              </label>
+              </div>
             </div>
 
-            <label className={styles.checkboxLabel} htmlFor="scheduleLunchEnabled">
-              <input
-                id="scheduleLunchEnabled"
-                type="checkbox"
-                disabled={isSubmitting}
-                {...register('lunchEnabled')}
-              />
-              Usar horário de almoço
-            </label>
-            <label htmlFor="scheduleLunchDuration">
-              Duração do almoço (minutos)
-              <input
-                id="scheduleLunchDuration"
-                type="number"
-                min="0"
-                max="240"
-                disabled={isSubmitting || !lunchEnabled}
-                {...register('lunchDurationMinutes', {
-                  required: lunchEnabled ? 'Informe a duração do almoço.' : false,
-                  min: { value: 0, message: 'Mínimo de 0 minutos.' },
-                  max: { value: 240, message: 'Máximo de 240 minutos.' },
-                })}
-              />
-            </label>
+            <div className={ui.fieldRow}>
+              <div className={`${ui.field} ${styles.lunchToggle}`}>
+                <label className={ui.checkbox} htmlFor="scheduleLunchEnabled">
+                  <input
+                    id="scheduleLunchEnabled"
+                    type="checkbox"
+                    disabled={isSubmitting}
+                    {...register('lunchEnabled')}
+                  />
+                  Usar horário de almoço
+                </label>
+              </div>
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor="scheduleLunchDuration">Duração do almoço (minutos)</label>
+                <input
+                  id="scheduleLunchDuration"
+                  type="number"
+                  min="0"
+                  max="240"
+                  className={`${ui.input} ${styles.timeInput} ${errors.lunchDurationMinutes ? ui.inputError : ''}`}
+                  aria-invalid={Boolean(errors.lunchDurationMinutes)}
+                  disabled={isSubmitting || !lunchEnabled}
+                  {...register('lunchDurationMinutes', {
+                    required: lunchEnabled ? 'Informe a duração do almoço.' : false,
+                    min: { value: 0, message: 'Mínimo de 0 minutos.' },
+                    max: { value: 240, message: 'Máximo de 240 minutos.' },
+                  })}
+                />
+              </div>
+            </div>
 
-            <label htmlFor="scheduleWorkStartDate">
-              Data de início
+            <div className={`${ui.field} ${styles.dateField}`}>
+              <label className={ui.label} htmlFor="scheduleWorkStartDate">Data de início</label>
               <input
                 id="scheduleWorkStartDate"
                 type="date"
+                className={ui.input}
                 disabled={isSubmitting}
                 {...register('workStartDate')}
               />
-            </label>
+            </div>
 
             <WorkDaysField
               idPrefix="scheduleWorkDay"
@@ -164,26 +183,20 @@ function ScheduleSettingsPage() {
               disabled={isSubmitting}
             />
 
-            <button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Salvando...' : 'Salvar jornada'}
-            </button>
+            {fieldErrorMessage && <p className={ui.fieldError}>{fieldErrorMessage}</p>}
 
-            {(errors.standardEntryTime || errors.standardExitTime || errors.lunchDurationMinutes || workDaysError) && (
-              <p className={styles.fieldError}>
-                {errors.standardEntryTime?.message
-                  || errors.standardExitTime?.message
-                  || errors.lunchDurationMinutes?.message
-                  || workDaysError}
-              </p>
-            )}
+            <div className={ui.formActions}>
+              <button type="submit" className={`${ui.button} ${ui.buttonPrimary}`} disabled={isSubmitting}>
+                {isSubmitting ? 'Salvando...' : 'Salvar jornada'}
+              </button>
+              {(error || message) && (
+                <p className={error ? ui.error : ui.success} role={error ? 'alert' : 'status'}>
+                  {error || message}
+                </p>
+              )}
+            </div>
           </form>
         </section>
-
-        {(error || message) && (
-          <p className={error ? styles.error : styles.success} role={error ? 'alert' : 'status'}>
-            {error || message}
-          </p>
-        )}
       </main>
     </MainLayout>
   )

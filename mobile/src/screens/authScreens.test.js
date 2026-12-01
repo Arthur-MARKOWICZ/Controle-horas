@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import * as localCredentialsService from '../services/localCredentialsService'
 import LoginScreen from './LoginScreen'
 import RegisterScreen from './RegisterScreen'
@@ -6,6 +6,7 @@ import RegisterScreen from './RegisterScreen'
 const mockLogin = jest.fn()
 const mockRegister = jest.fn()
 const mockAuth = { login: mockLogin, register: mockRegister, loginWithBiometrics: jest.fn(), enableBiometricLogin: jest.fn(), isBiometricLoginAvailable: jest.fn().mockResolvedValue(false) }
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
 jest.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }))
 jest.mock('../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: { text: '#111', muted: '#666', primary: '#06c', primaryText: '#fff', surface: '#fff', border: '#ccc', danger: '#c00', dangerBackground: '#fee', success: '#060', successBackground: '#efe', background: '#fff' } }) }))
 jest.mock('../services/localCredentialsService', () => ({
@@ -22,6 +23,19 @@ describe('mobile authentication forms', () => {
     mockAuth.isBiometricLoginAvailable.mockResolvedValue(false)
     localCredentialsService.readBiometricMetadata.mockResolvedValue(null)
     localCredentialsService.consumeBiometricMigrationNotice.mockResolvedValue(false)
+  })
+
+  test('shows the brand board with the current São Paulo clock', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-30T15:07:00Z'))
+    try {
+      render(<LoginScreen navigation={{ navigate: jest.fn() }} />)
+      expect(screen.getByText('Controle de horas')).toBeTruthy()
+      expect(screen.getByLabelText('12:07')).toBeTruthy()
+      expect(screen.getByRole('header', { name: 'Entrar' })).toBeTruthy()
+      await act(async () => {})
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   test('shows clear errors and prevents an empty mobile login', async () => {

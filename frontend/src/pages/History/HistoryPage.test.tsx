@@ -282,4 +282,26 @@ describe('HistoryPage', () => {
     renderHistory()
     expect(screen.getByText('Emenda')).toBeInTheDocument()
   })
+  it('shows a past workday without records as an absence', () => {
+    historyWithDay({ balanceMinutes: -480 })
+    renderHistory()
+    expect(screen.getByText('Falta')).toBeInTheDocument()
+  })
+
+  it('lists each entry and exit, with a pending exit as --:--', () => {
+    historyWithDay({
+      isComplete: false,
+      workLogs: [
+        { id: 'log-1', entryAt: '2026-07-14T11:00:00Z', exitAt: '2026-07-14T15:00:00Z', closeReason: 'LUNCH' },
+        { id: 'log-2', entryAt: '2026-07-14T16:00:00Z', exitAt: null, closeReason: null },
+      ],
+    })
+    renderHistory()
+    expect(screen.getAllByRole('columnheader', { name: 'Entrada' })).toHaveLength(2)
+    expect(screen.getByText('08:00')).toBeInTheDocument()
+    expect(screen.getByText('12:00')).toBeInTheDocument()
+    expect(screen.getByText('13:00')).toBeInTheDocument()
+    expect(screen.getByText('--:--')).toBeInTheDocument()
+    expect(screen.getByText('Em andamento')).toBeInTheDocument()
+  })
 })

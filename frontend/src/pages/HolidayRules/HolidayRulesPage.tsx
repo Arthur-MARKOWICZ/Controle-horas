@@ -5,6 +5,7 @@ import * as holidayService from '../../services/holidayService'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { formatShortDate } from '../../utils/formatTime'
 import type { HolidayRule } from '../../types/api'
+import ui from '../../styles/ui.module.css'
 import styles from './HolidayRulesPage.module.css'
 
 function formatMoment(value: string): string {
@@ -46,36 +47,39 @@ function HolidayRulesPage() {
     } finally { setSubmitting(false) }
   }
 
-  return <MainLayout><main className={styles.page}>
-    <header className={styles.header}>
-      <h1>Regras de feriado</h1>
-      <p>Configurações da empresa sobre cada feriado e quem as aprovou.</p>
+  return <MainLayout><main className={ui.page}>
+    <header className={ui.pageHeader}>
+      <div>
+        <h1 className={ui.pageTitle}>Regras de feriado</h1>
+        <p className={ui.pageSubtitle}>Configurações da empresa sobre cada feriado e quem as aprovou.</p>
+      </div>
+      <div className={ui.headerActions}>
+        <Link className={ui.button} to="/holidays">Voltar ao calendário</Link>
+      </div>
     </header>
 
-    <section className={styles.card}>
-      <Link className={styles.secondaryButton} to="/holidays">Voltar ao calendário</Link>
-    </section>
-
-    <div className={styles.warning} role="note">
-      O banco de horas gravado não é recalculado automaticamente ao criar ou remover uma regra.{' '}
-      <Link to="/settings/work-logs">Recalcule o banco de horas</Link> dos usuários afetados.
+    <div className={ui.notice} role="note">
+      <span>
+        O banco de horas gravado não é recalculado automaticamente ao criar ou remover uma regra.{' '}
+        <Link to="/settings/work-logs">Recalcule o banco de horas</Link> dos usuários afetados.
+      </span>
     </div>
 
-    <section className={styles.card}>
-      <div className={styles.cardHeader}>
+    <section className={ui.panel}>
+      <div className={ui.panelHeader}>
         <div>
-          <h2>Regras cadastradas</h2>
-          <p className={styles.hint}>Uma regra por usuário vence a regra da empresa para aquele feriado.</p>
+          <h2 className={ui.panelTitle}>Regras cadastradas</h2>
+          <p className={ui.panelSubtitle}>Uma regra por usuário vence a regra da empresa para aquele feriado.</p>
         </div>
-        {loading && <span>Carregando...</span>}
+        {loading && <span className={ui.muted}>Carregando...</span>}
       </div>
 
-      {(error || message) && <p className={error ? styles.error : styles.success} role={error ? 'alert' : 'status'}>{error || message}</p>}
-      {!loading && rules.length === 0 && <p className={styles.hint}>Nenhuma regra cadastrada.</p>}
+      {(error || message) && <p className={`${error ? ui.error : ui.success} ${styles.feedback}`} role={error ? 'alert' : 'status'}>{error || message}</p>}
+      {!loading && rules.length === 0 && <p className={ui.empty}>Nenhuma regra cadastrada.</p>}
 
       {rules.length > 0 && (
-        <div className={styles.tableWrapper}>
-          <table>
+        <div className={ui.tableWrap}>
+          <table className={ui.table}>
             <thead>
               <tr>
                 <th scope="col">Feriado</th>
@@ -86,26 +90,26 @@ function HolidayRulesPage() {
                 <th scope="col">Observações</th>
                 <th scope="col">Aprovado por</th>
                 <th scope="col">Quando</th>
-                <th scope="col">Ações</th>
+                <th scope="col"><span className={ui.visuallyHidden}>Ações</span></th>
               </tr>
             </thead>
             <tbody>
               {rules.map((rule) => (
                 <tr key={rule.id}>
-                  <td>{rule.holidayName}</td>
-                  <td>{formatShortDate(rule.holidayDate)}</td>
-                  <td>{rule.userName || <span className={styles.badge}>Toda a empresa</span>}</td>
+                  <td className={styles.holidayName}>{rule.holidayName}</td>
+                  <td className={ui.duration}>{formatShortDate(rule.holidayDate)}</td>
+                  <td>{rule.userName || <span className={ui.muted}>Toda a empresa</span>}</td>
                   <td>{rule.dayOff ? 'Sim' : 'Não'}</td>
                   <td>
-                    {rule.observedDate && <span className={styles.badge}>Folga em {formatShortDate(rule.observedDate)}</span>}
-                    {rule.bridgeDate && <span className={styles.badge}>Emenda em {formatShortDate(rule.bridgeDate)}</span>}
-                    {!rule.observedDate && !rule.bridgeDate && '—'}
+                    {rule.observedDate && <span className={styles.adjustment}>Folga em {formatShortDate(rule.observedDate)}</span>}
+                    {rule.bridgeDate && <span className={styles.adjustment}>Emenda em {formatShortDate(rule.bridgeDate)}</span>}
+                    {!rule.observedDate && !rule.bridgeDate && <span className={ui.muted}>—</span>}
                   </td>
-                  <td>{rule.notes || '—'}</td>
+                  <td>{rule.notes || <span className={ui.muted}>—</span>}</td>
                   <td>{rule.createdByName}</td>
-                  <td>{formatMoment(rule.updatedAt)}</td>
+                  <td className={ui.duration}>{formatMoment(rule.updatedAt)}</td>
                   <td>
-                    <button type="button" className={styles.deleteButton} disabled={submitting} onClick={() => void remove(rule)}>
+                    <button type="button" className={`${ui.buttonDanger} ${ui.buttonSmall}`} disabled={submitting} onClick={() => void remove(rule)}>
                       Remover
                     </button>
                   </td>

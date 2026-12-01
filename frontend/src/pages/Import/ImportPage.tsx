@@ -1,11 +1,13 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import MainLayout from '../../layouts/MainLayout'
 import { useMigration } from '../../hooks/useMigration'
+import ui from '../../styles/ui.module.css'
 import styles from './ImportPage.module.css'
 
 function ImportPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const {
     isDownloading,
     isImporting,
@@ -16,90 +18,145 @@ function ImportPage() {
     importFile,
   } = useMigration()
 
-  const onFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) {
+  const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setSelectedFile(event.target.files?.[0] ?? null)
+  }
+
+  const onImport = async () => {
+    if (!selectedFile) {
       return
     }
-    await importFile(file)
-    event.target.value = ''
+    const imported = await importFile(selectedFile)
+    if (imported) {
+      setSelectedFile(null)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+    }
   }
 
   return (
     <MainLayout>
-      <main className={styles.page}>
-        <header className={styles.header}>
-          <h1>Importação de ponto</h1>
-          <p className={styles.description}>
-            Baixe o modelo, preencha com registros de outro sistema e envie o arquivo CSV ou XLSX.
-          </p>
+      <main className={ui.page}>
+        <header className={ui.pageHeader}>
+          <div>
+            <h1 className={ui.pageTitle}>Importação</h1>
+            <p className={ui.pageSubtitle}>Planilha CSV ou XLSX, até 2 MB e 5.000 linhas.</p>
+          </div>
         </header>
 
-        <section className={styles.card} aria-labelledby="template-title">
-          <h2 id="template-title">Arquivo modelo</h2>
-          <p className={styles.description}>
-            Colunas: email, date, entry_at, exit_at, close_reason (PAUSE, LUNCH ou EXIT). Use DD/MM/YYYY para a data,
-            como 14/07/2026, e HH:mm em 24 horas para os horários, como 13:00; os horários são de São Paulo.
-          </p>
-          <div className={styles.actions}>
-            <button type="button" disabled={isDownloading} onClick={() => downloadTemplate('csv')}>
-              Baixar modelo CSV
-            </button>
-            <button type="button" disabled={isDownloading} onClick={() => downloadTemplate('xlsx')}>
-              Baixar modelo XLSX
-            </button>
-          </div>
-        </section>
+        <div className={ui.stack}>
+          <section className={ui.panel} aria-labelledby="upload-title">
+            <div className={ui.panelHeader}>
+              <div>
+                <h2 id="upload-title" className={ui.panelTitle}>Enviar arquivo</h2>
+                <p className={ui.panelSubtitle}>Registros vindos de outro sistema, no formato do modelo abaixo.</p>
+              </div>
+            </div>
 
-        <section className={styles.card} aria-labelledby="upload-title">
-          <h2 id="upload-title">Enviar arquivo</h2>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,.xlsx"
-            aria-label="Arquivo de importação"
-            disabled={isImporting}
-            onChange={onFileChange}
-          />
-          <p className={styles.description}>
-            {isImporting ? 'Importando...' : 'Selecione um arquivo .csv ou .xlsx.'}
-          </p>
-        </section>
+            <div className={styles.dropArea}>
+              <label className={`${ui.button} ${styles.fileButton}`}>
+                Escolher arquivo
+                <input
+                  ref={fileInputRef}
+                  className={styles.fileInput}
+                  type="file"
+                  accept=".csv,.xlsx"
+                  aria-label="Arquivo de importação"
+                  disabled={isImporting}
+                  onChange={onFileChange}
+                />
+              </label>
+              <span className={selectedFile ? styles.fileName : ui.muted}>
+                {selectedFile ? selectedFile.name : 'Nenhum arquivo selecionado.'}
+              </span>
+            </div>
 
-        {(error || message) && (
-          <p className={error ? styles.error : styles.success} role={error ? 'alert' : 'status'}>
-            {error || message}
-          </p>
-        )}
+            <div className={`${ui.formActions} ${styles.importActions}`}>
+              <button
+                type="button"
+                className={`${ui.buttonPrimary} ${styles.importButton}`}
+                disabled={!selectedFile || isImporting}
+                onClick={onImport}
+              >
+                {isImporting ? 'Importando…' : 'Importar'}
+              </button>
+              {(error || message) && (
+                <p className={error ? ui.error : ui.success} role={error ? 'alert' : 'status'}>
+                  {error || message}
+                </p>
+              )}
+            </div>
+          </section>
 
-        {importResult && (
-          <section className={styles.card} aria-labelledby="result-title">
-            <h2 id="result-title">Resultado</h2>
-            <p className={styles.description}>
-              Importados: {importResult.importedCount}. Erros: {importResult.errorCount}.
-            </p>
-            {importResult.errors?.length > 0 && (
-              <div className={styles.tableWrapper}>
-                <table>
+          <section className={ui.panel} aria-labelledby="template-title">
+            <div className={ui.panelHeader}>
+              <div>
+                <h2 id="template-title" className={ui.panelTitle}>Arquivo modelo</h2>
+                <p className={ui.panelSubtitle}>
+                  Colunas: email, date, entry_at, exit_at, close_reason (PAUSE, LUNCH ou EXIT). Use DD/MM/YYYY para a
+                  data, como 14/07/2026, e HH:mm em 24 horas para os horários, como 13:00; os horários são de São Paulo.
+                </p>
+              </div>
+            </div>
+            <div className={ui.formActions}>
+              <button type="button" className={ui.button} disabled={isDownloading} onClick={() => downloadTemplate('csv')}>
+                Baixar modelo CSV
+              </button>
+              <button type="button" className={ui.button} disabled={isDownloading} onClick={() => downloadTemplate('xlsx')}>
+                Baixar modelo XLSX
+              </button>
+            </div>
+          </section>
+
+          {importResult && (
+            <section className={ui.panel} aria-labelledby="result-title">
+              <div className={ui.panelHeader}>
+                <h2 id="result-title" className={ui.panelTitle}>Resultado</h2>
+              </div>
+              <div className={ui.tableWrap}>
+                <table className={ui.table}>
                   <thead>
                     <tr>
-                      <th scope="col">Linha</th>
-                      <th scope="col">Mensagem</th>
+                      <th scope="col">Linhas importadas</th>
+                      <th scope="col">Linhas com erro</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {importResult.errors.map((item) => (
-                      <tr key={`${item.row}-${item.message}`}>
-                        <td>{item.row}</td>
-                        <td>{item.message}</td>
-                      </tr>
-                    ))}
+                    <tr>
+                      <td className={styles.count}>{importResult.importedCount}</td>
+                      <td className={importResult.errorCount > 0 ? `${styles.count} ${ui.late}` : styles.count}>
+                        {importResult.errorCount}
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
-            )}
-          </section>
-        )}
+
+              {importResult.errors?.length > 0 && (
+                <div className={`${ui.tableWrap} ${styles.errorTable}`}>
+                  <table className={ui.table}>
+                    <caption className={styles.caption}>Erros por linha</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Linha</th>
+                        <th scope="col">Mensagem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {importResult.errors.map((item) => (
+                        <tr key={`${item.row}-${item.message}`}>
+                          <td className={styles.count}>{item.row}</td>
+                          <td className={ui.late}>{item.message}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
       </main>
     </MainLayout>
   )

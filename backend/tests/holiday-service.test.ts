@@ -18,7 +18,7 @@ function user(overrides: Partial<User> = {}): User {
     managerId: null, managerName: null, createdById: null, dailyWorkloadMinutes: 480,
     standardEntryTime: '08:00', standardExitTime: '17:00', lunchEnabled: true, lunchDurationMinutes: 60,
     workDays: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'], workStartDate: null,
-    hourBankMinutes: 0, workedDayTotals: { total: 0, inSchedule: 0, outsideSchedule: 0 },
+    hourBankMinutes: 0, workedDayTotals: { total: 0, inSchedule: 0, outsideSchedule: 0 }, deactivatedAt: null,
     createdAt: new Date('2026-01-01T00:00:00Z'), updatedAt: new Date('2026-01-01T00:00:00Z'), ...overrides,
   }
 }

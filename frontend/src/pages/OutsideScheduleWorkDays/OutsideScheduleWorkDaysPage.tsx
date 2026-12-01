@@ -8,7 +8,8 @@ import Pagination from '../../components/Pagination/Pagination'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { formatInstantTime, formatShortDate, formatWorkload } from '../../utils/formatTime'
 import type { OutsideScheduleWorkDaysData, WorkLog } from '../../types/api'
-import styles from '../WorkLogAdjustments/WorkLogAdjustmentsPage.module.css'
+import ui from '../../styles/ui.module.css'
+import styles from './OutsideScheduleWorkDaysPage.module.css'
 
 const PAGE_SIZE = 10
 
@@ -75,20 +76,65 @@ function OutsideScheduleWorkDaysPage() {
     } catch (requestError) { setError(await getErrorMessage(requestError, 'Não foi possível excluir o registro.')) } finally { setSubmitting(false) }
   }
 
-  return <MainLayout><main className={styles.page}>
-    <header className={styles.header}><h1>Dias fora da jornada</h1><p>Revise os dias com trabalho registrado fora do calendário histórico de jornada.</p></header>
-    <section className={styles.card}><Link className={styles.secondaryButton} to="/settings/work-logs">Voltar aos ajustes de ponto</Link></section>
-    <section className={styles.card}>
-      <label htmlFor="outside-schedule-user">Usuário<select id="outside-schedule-user" value={userId} disabled={loadingUsers || submitting} onChange={(event) => { setOffset(0); setUserId(event.target.value) }}>{users.map((user) => <option key={user.id} value={user.id}>{user.name} — {user.email}</option>)}</select></label>
-      {usersError && <p className={styles.error} role="alert">{usersError}</p>}
-    </section>
-    {isAdmin && editing && <section className={styles.card}><div className={styles.cardHeader}><h2>Editar registro</h2><button type="button" className={styles.secondaryButton} onClick={() => setEditing(null)}>Cancelar</button></div><form className={styles.form} onSubmit={save}><label>Entrada<input type="datetime-local" value={entryAt} required onChange={(event) => setEntryAt(event.target.value)} /></label><label>Saída<input type="datetime-local" value={exitAt} required onChange={(event) => setExitAt(event.target.value)} /></label><div className={styles.actions}><button type="submit" disabled={submitting}>{submitting ? 'Salvando...' : 'Salvar alteração'}</button></div></form></section>}
-    {(error || message) && <p className={error ? styles.error : styles.success} role={error ? 'alert' : 'status'}>{error || message}</p>}
-    <section className={styles.card}><div className={styles.cardHeader}><div><h2>Dias encontrados</h2><p className={styles.hint}>Cada dia representa trabalho fechado fora da jornada configurada para aquela data.</p></div>{loading && <span>Carregando...</span>}</div>
-      {!loading && data?.days.length === 0 && <p className={styles.hint}>Nenhum dia fora da jornada foi encontrado.</p>}
-      {data?.days.map((day) => <div className={styles.card} key={day.date}><h2>{formatShortDate(day.date)} · {formatWorkload(day.workedMinutes)}</h2>{day.workLogs.map((log) => <div className={styles.rowActions} key={log.id}><span>{formatInstantTime(log.entryAt)} — {formatInstantTime(log.exitAt)}</span>{isAdmin && <><button type="button" className={styles.secondaryButton} disabled={submitting} onClick={() => edit(log)}>Editar</button><button type="button" className={styles.deleteButton} disabled={submitting} onClick={() => void remove(log)}>Excluir</button></>}</div>)}</div>)}
-      <Pagination pagination={data?.pagination} disabled={loading || submitting} onPageChange={setOffset} />
-    </section>
+  return <MainLayout><main className={ui.page}>
+    <header className={ui.pageHeader}>
+      <div>
+        <h1 className={ui.pageTitle}>Dias fora da escala</h1>
+        <p className={ui.pageSubtitle}>Dias com trabalho registrado fora da jornada vigente naquela data.</p>
+      </div>
+      <div className={ui.headerActions}><Link className={ui.button} to="/settings/work-logs">Voltar aos ajustes de ponto</Link></div>
+    </header>
+
+    <div className={ui.stack}>
+      <section className={ui.panel} aria-label="Filtro">
+        <div className={`${ui.field} ${styles.filter}`}>
+          <label className={ui.label} htmlFor="outside-schedule-user">Usuário</label>
+          <select id="outside-schedule-user" className={ui.input} value={userId} disabled={loadingUsers || submitting} onChange={(event) => { setOffset(0); setUserId(event.target.value) }}>
+            {users.map((user) => <option key={user.id} value={user.id}>{user.name} — {user.email}</option>)}
+          </select>
+        </div>
+        {usersError && <p className={ui.fieldError} role="alert">{usersError}</p>}
+      </section>
+
+      {isAdmin && editing && <section className={ui.panel}>
+        <div className={ui.panelHeader}><h2 className={ui.panelTitle}>Editar registro</h2></div>
+        <form className={ui.form} onSubmit={save}>
+          <div className={ui.fieldRow}>
+            <div className={ui.field}><label className={ui.label} htmlFor="outside-schedule-entry">Entrada</label><input id="outside-schedule-entry" className={`${ui.input} ${styles.timeInput}`} type="datetime-local" value={entryAt} required onChange={(event) => setEntryAt(event.target.value)} /></div>
+            <div className={ui.field}><label className={ui.label} htmlFor="outside-schedule-exit">Saída</label><input id="outside-schedule-exit" className={`${ui.input} ${styles.timeInput}`} type="datetime-local" value={exitAt} required onChange={(event) => setExitAt(event.target.value)} /></div>
+          </div>
+          <div className={ui.formActions}>
+            <button type="button" className={ui.button} onClick={() => setEditing(null)}>Cancelar</button>
+            <button type="submit" className={ui.buttonPrimary} disabled={submitting}>{submitting ? 'Salvando...' : 'Salvar alteração'}</button>
+          </div>
+        </form>
+      </section>}
+
+      {(error || message) && <p className={error ? ui.error : ui.success} role={error ? 'alert' : 'status'}>{error || message}</p>}
+
+      <section className={ui.panel}>
+        <div className={ui.panelHeader}>
+          <div><h2 className={ui.panelTitle}>Dias encontrados</h2><p className={ui.panelSubtitle}>Cada data é classificada pela jornada vigente naquele dia.</p></div>
+          {loading && <span className={ui.muted} role="status">Carregando...</span>}
+        </div>
+        {!loading && data?.days.length === 0 && <p className={ui.empty}>Nenhum dia fora da escala foi encontrado.</p>}
+        {data && data.days.length > 0 && <div className={ui.tableWrap}><table className={ui.table}>
+          <thead><tr><th scope="col">Data</th><th scope="col">Registros</th><th scope="col">Trabalhado</th></tr></thead>
+          <tbody>{data.days.map((day) => <tr key={day.date}>
+            <th scope="row" className={styles.date}>{formatShortDate(day.date)}</th>
+            <td><ul className={styles.logs}>{day.workLogs.map((log) => <li key={log.id} className={styles.log}>
+              <span className={ui.time}>{formatInstantTime(log.entryAt)} – {formatInstantTime(log.exitAt)}</span>
+              {isAdmin && <span className={styles.logActions}>
+                <button type="button" className={`${ui.button} ${ui.buttonSmall}`} disabled={submitting} onClick={() => edit(log)}>Editar</button>
+                <button type="button" className={`${ui.buttonDanger} ${ui.buttonSmall}`} disabled={submitting} onClick={() => void remove(log)}>Excluir</button>
+              </span>}
+            </li>)}</ul></td>
+            <td className={ui.duration}>{formatWorkload(day.workedMinutes)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+        <Pagination pagination={data?.pagination} disabled={loading || submitting} onPageChange={setOffset} />
+      </section>
+    </div>
   </main></MainLayout>
 }
 

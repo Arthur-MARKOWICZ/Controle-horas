@@ -1,199 +1,66 @@
-.page {
-  width: 100%;
-}
-
-.header h1 {
-  margin: 0;
-  font-family: var(--font-display);
-}
-
-.description,
-.empty,
-.loading {
-  color: var(--color-text-muted);
-  margin: var(--space-sm) 0 0;
-}
-
-.filterCard,
-.summaryCard,
-.tableCard {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-soft);
-  border-radius: var(--radius-md);
-  padding: var(--space-lg);
-}
-
-.filterCard {
-  margin-top: var(--space-lg);
-}
-
 .filterForm {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  gap: var(--space-sm);
+  grid-template-columns: repeat(2, minmax(0, 14rem)) auto;
+  justify-content: start;
+  gap: var(--space-md);
   align-items: end;
 }
 
-.filterActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  align-items: end;
+.periodError {
+  margin-top: var(--space-sm);
 }
 
-.filterForm label {
-  display: block;
-  font-weight: 600;
-}
-
-.filterForm input {
-  display: block;
-  width: 100%;
-  margin-top: var(--space-xs);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 0.65rem;
-  background: var(--color-surface);
-}
-
-.filterForm button,
-.secondaryButton {
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  padding: 0.65rem 1rem;
-  cursor: pointer;
-  font-weight: 600;
-  min-height: 2.75rem;
-}
-
-.secondaryButton {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-button:disabled,
-input:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
-.fieldError,
-.error {
-  color: var(--color-danger);
-  margin: var(--space-sm) 0 0;
-}
-
-.summaryGrid {
+/* Resumo: números juntos numa única faixa, sem um card por número. */
+.summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-md);
-  margin-top: var(--space-lg);
+  padding: 0;
 }
 
-.summaryCard h2,
-.tableCard h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 0.95rem;
+.summaryItem {
+  padding: 1rem 1.375rem;
+  border-left: 1px solid var(--line);
+}
+
+.summaryItem:first-child {
+  border-left: 0;
+}
+
+.summaryLabel {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .summaryValue {
-  margin: var(--space-sm) 0 0;
-  font-family: var(--font-display);
-  font-size: 1.45rem;
+  margin: var(--space-xs) 0 0;
+  font-size: 1.375rem;
   font-weight: 700;
 }
 
 .summaryDetail {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-  margin: var(--space-xs) 0 0;
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
 }
 
-.tableCard {
-  margin-top: var(--space-lg);
-}
+@media (max-width: 56rem) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.tableHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-md);
-}
+  .summaryItem:nth-child(3) {
+    border-left: 0;
+  }
 
-.tableHeader span {
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-}
-
-.tableWrapper {
-  overflow-x: auto;
-  margin-top: var(--space-lg);
-}
-
-table {
-  border-collapse: collapse;
-  width: 100%;
-  text-align: left;
-}
-
-th,
-td {
-  padding: 0.85rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-th {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-
-.open,
-.completed,
-.holidayBadge,
-.workedOnHolidayBadge {
-  display: inline-block;
-  border-radius: 999px;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.open {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-}
-
-.completed {
-  background: var(--color-success-bg);
-  color: var(--color-success-text);
-}
-
-.holidayBadge,
-.workedOnHolidayBadge {
-  margin-left: 0.4rem;
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text-muted);
-  font-weight: 500;
-}
-
-.workedOnHolidayBadge {
-  border-color: var(--color-warning-text);
-  color: var(--color-warning-text);
+  .summaryItem:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
 }
 
 @media (max-width: 42rem) {
-  .filterForm,
-  .summaryGrid,
-  .filterActions {
+  .filterForm {
     grid-template-columns: 1fr;
-  }
-
-  .filterActions {
-    display: grid;
   }
 }

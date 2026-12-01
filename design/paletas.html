@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de horas — 7 paletas (layout B + horários A)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700&family=Overpass+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: #e9e9e9; color: #1a1a1a; font: 15px/1.55 system-ui, sans-serif; }
+  .intro { max-width: 68rem; margin: 0 auto; padding: 3rem 1.5rem 0; }
+  .intro h1 { font-size: 1.75rem; margin: 0 0 .5rem; letter-spacing: -0.02em; }
+  .intro p { max-width: 72ch; margin: .4rem 0; color: #444; }
+  .jump { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
+  .jump a { font-size: .85rem; color: #1a1a1a; border: 1px solid #999; border-radius: 999px; padding: .15rem .7rem; text-decoration: none; }
+  .variant { max-width: 78rem; margin: 3rem auto; padding: 0 1.5rem; }
+  .vhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem; margin-bottom: .9rem; }
+  .vhead h2 { margin: 0; font-size: 1.4rem; letter-spacing: -0.02em; }
+  .vhead p { margin: 0; color: #444; flex-basis: 100%; max-width: 75ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: .35rem .9rem; }
+  .chip { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; }
+  .chip i { width: 1.1rem; height: 1.1rem; border-radius: 3px; border: 1px solid rgba(0,0,0,.2); }
+  .frame { width: 100%; overflow: hidden; border-radius: 10px; border: 1px solid #c4c4c4; }
+  .mock { width: 1200px; height: 720px; transform-origin: 0 0; }
+
+  /* ---------- mock: layout B, horários no estilo A ---------- */
+  .m { display: grid; grid-template-columns: 220px 1fr; height: 100%; background: var(--ground); color: var(--ink); font-family: "Libre Franklin", sans-serif; }
+  .side { background: var(--side); color: var(--side-ink); padding: 24px 0; position: relative; border-right: 1px solid var(--side-edge); }
+  .brand { font-weight: 700; font-size: 17px; padding: 0 22px 22px; color: var(--brand); }
+  .side nav span { display: block; padding: 9px 22px; font-size: 14px; color: var(--side-muted); }
+  .side nav .on { background: var(--side-on); color: var(--side-on-ink); font-weight: 700; }
+  .me { position: absolute; bottom: 22px; left: 22px; font-size: 12px; color: var(--side-muted); }
+  .main { padding: 28px 36px; }
+  .head { display: flex; justify-content: space-between; align-items: end; margin-bottom: 20px; }
+  .head h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  .head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .btns { display: flex; gap: 8px; }
+  .btn { height: 44px; padding: 0 18px; border: 1px solid var(--line-strong); color: var(--ink); background: var(--surface); border-radius: 6px; font: 600 14px/42px "Libre Franklin", sans-serif; }
+  .btn.pri { background: var(--primary); border-color: var(--primary); color: var(--on-primary); padding: 0 26px; }
+  .board { display: flex; background: var(--board); border-radius: 8px; margin-bottom: 22px; padding: 16px 0; }
+  .board > div { flex: 1; padding: 0 20px; border-left: 1px solid var(--board-edge); }
+  .board > div:first-child { border-left: 0; }
+  .board small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--board-label); margin-bottom: 8px; }
+  .flaps { display: flex; gap: 3px; align-items: center; }
+  .flaps i { font: 700 26px/38px "Overpass Mono", monospace; font-style: normal; width: 24px; text-align: center; background: var(--tile); color: var(--tile-ink); border-radius: 3px; position: relative; }
+  .flaps i::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--tile-seam); }
+  .flaps i.s { background: none; width: auto; padding: 0 2px; color: var(--board-label); }
+  .flaps i.s::after { display: none; }
+  .flaps.neg i:not(.s) { color: var(--neg); }
+  .flaps.pos i:not(.s) { color: var(--pos); }
+  .live { margin-top: 8px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pos); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 22px; }
+  .card h2 { margin: 0 0 2px; font-size: 16px; }
+  .card .sub { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; text-align: left; padding: 6px 10px 8px; border-bottom: 2px solid var(--ink); }
+  td { padding: 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  td.t { font: 700 16px "Overpass Mono", monospace; color: var(--ink); }
+  td.t.late { color: var(--late); }
+  td.t.wait { color: var(--muted); font-weight: 500; }
+  td.day { font-weight: 700; }
+  td.tot { font: 500 14px "Overpass Mono", monospace; }
+  .legend { display: flex; gap: 18px; font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<header class="intro">
+  <h1>7 paletas para a direção escolhida</h1>
+  <p>Estrutura da opção <b>B</b> (menu lateral, cabeçalho com ações, cartão da semana). Os horários seguem a opção <b>A</b>: os números do dia em plaquetas de virar e os horários da tabela em Overpass Mono, como num quadro de horários. A única coisa que muda entre as 7 variantes é a cor.</p>
+  <p style="font-size:.85rem;color:#666">Dados ilustrativos. Vermelho/laranja = saldo negativo e entrada fora da tolerância; verde-claro só aparece como "positivo" nas plaquetas.</p>
+  <nav class="jump" id="jump"></nav>
+</header>
+
+<main id="variants"></main>
+
+<template id="tpl">
+  <div class="m">
+    <aside class="side">
+      <div class="brand">Controle de horas</div>
+      <nav><span class="on">Painel</span><span>Histórico</span><span>Feriados</span><span>Ajustes de ponto</span><span>Importação</span><span>Jornada</span><span>Usuários</span><span>Minha conta</span></nav>
+      <div class="me">Marina Costa · Admin<br>Tema escuro · Sair</div>
+    </aside>
+    <div class="main">
+      <div class="head">
+        <div><h1>Segunda, 30 de novembro</h1><p>Em jornada desde 13:02 · carga 8h00 (08:00–17:00)</p></div>
+        <div class="btns"><span class="btn">Pausar</span><span class="btn">Almoço</span><span class="btn pri">Registrar saída</span></div>
+      </div>
+      <div class="board">
+        <div><small>Saída prevista</small><div class="flaps"><i>1</i><i>7</i><i class="s">:</i><i>2</i><i>3</i></div><div class="live">● Em jornada</div></div>
+        <div><small>Horas hoje</small><div class="flaps"><i>5</i><i class="s">h</i><i>0</i><i>9</i></div></div>
+        <div><small>Pausa</small><div class="flaps"><i>0</i><i class="s">h</i><i>1</i><i>8</i></div></div>
+        <div><small>Saldo do dia</small><div class="flaps neg"><i class="s">−</i><i>2</i><i class="s">h</i><i>5</i><i>1</i></div></div>
+        <div><small>Banco de horas</small><div class="flaps pos"><i class="s">+</i><i>6</i><i class="s">h</i><i>4</i><i>0</i></div></div>
+      </div>
+      <section class="card">
+        <h2>Cartão da semana</h2>
+        <p class="sub">23 a 30 de novembro</p>
+        <table>
+          <thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Entrada</th><th>Saída</th><th>Entrada</th><th>Saída</th><th>Total</th></tr></thead>
+          <tbody>
+            <tr><td class="day">Seg 30</td><td class="t late">08:04</td><td class="t">10:15</td><td class="t">10:33</td><td class="t">12:01</td><td class="t">13:02</td><td class="t wait">--:--</td><td class="tot">5h09</td></tr>
+            <tr><td class="day">Sex 27</td><td class="t">07:58</td><td class="t">12:00</td><td class="t">13:01</td><td class="t">17:12</td><td></td><td></td><td class="tot">8h13</td></tr>
+            <tr><td class="day">Qui 26</td><td class="t">08:00</td><td class="t">12:03</td><td class="t">13:00</td><td class="t">17:40</td><td></td><td></td><td class="tot">8h43</td></tr>
+            <tr><td class="day">Qua 25</td><td class="t late">08:21</td><td class="t">12:00</td><td class="t">13:02</td><td class="t">17:05</td><td></td><td></td><td class="tot">7h42</td></tr>
+          </tbody>
+        </table>
+        <div class="legend"><span><i style="background:var(--ink)"></i>Registrado</span><span><i style="background:var(--late)"></i>Fora da tolerância</span><span><i style="background:var(--muted)"></i>Aguardando</span></div>
+      </section>
+    </div>
+  </div>
+</template>
+
+<script>
+  var P = [
+    { id: 1, name: 'Plataforma', note: 'O azul e o amarelo-sódio da opção A. Menu em azul profundo, plaquetas escuras com dígitos amarelos. É a mais "quadro de horários".',
+      v: { ground:'#f1f2ef', side:'#0e2f6b', 'side-ink':'#fff', 'side-muted':'#b9c6e0', 'side-on':'#1d4590', 'side-on-ink':'#fff', 'side-edge':'#0e2f6b', brand:'#f6c344',
+           ink:'#15181d', muted:'#5a6270', surface:'#fff', line:'#dcded8', 'line-strong':'#0e2f6b', primary:'#0e2f6b', 'on-primary':'#fff',
+           board:'#16181c', 'board-edge':'#2a2d33', 'board-label':'#8b9099', tile:'#25282e', 'tile-ink':'#f6c344', 'tile-seam':'#0c0d10', neg:'#ff8a65', pos:'#7fd38a', late:'#d2451e' } },
+    { id: 2, name: 'Tinta roxa', note: 'A tinta do relógio-ponto da opção B levada para a paleta inteira: papel-cartão azulado, roxo como cor de ação e plaquetas berinjela.',
+      v: { ground:'#e6ecef', side:'#fff', 'side-ink':'#1d2a33', 'side-muted':'#4a5a66', 'side-on':'#efe4f0', 'side-on-ink':'#5e1f63', 'side-edge':'#c4d0d7', brand:'#7a2e7e',
+           ink:'#1d2a33', muted:'#5b6b76', surface:'#fff', line:'#d3dde3', 'line-strong':'#7a2e7e', primary:'#7a2e7e', 'on-primary':'#fff',
+           board:'#2b1d33', 'board-edge':'#46314f', 'board-label':'#b8a6c0', tile:'#3d2a47', 'tile-ink':'#f4e6ff', 'tile-seam':'#1c1222', neg:'#ff9a8f', pos:'#9fe0b0', late:'#c0272d' } },
+    { id: 3, name: 'Relógio vermelho', note: 'O vermelho dos relógios-ponto de parede. Menu vermelho cheio, plaquetas pretas com dígitos brancos, fundo cinza-quente.',
+      v: { ground:'#f3f2f0', side:'#b3261e', 'side-ink':'#fff', 'side-muted':'#f6cfcb', 'side-on':'#8f1d17', 'side-on-ink':'#fff', 'side-edge':'#b3261e', brand:'#fff',
+           ink:'#1b1a19', muted:'#625f5b', surface:'#fff', line:'#dedbd7', 'line-strong':'#1b1a19', primary:'#b3261e', 'on-primary':'#fff',
+           board:'#1b1a19', 'board-edge':'#34312e', 'board-label':'#9a948d', tile:'#2c2a27', 'tile-ink':'#ffffff', 'tile-seam':'#0d0c0b', neg:'#ff8a7a', pos:'#a6dca0', late:'#b3261e' } },
+    { id: 4, name: 'Cobalto', note: 'Azul-cobalto de sinalização de metrô sobre branco. Menu claro, plaquetas azuis com dígitos brancos. A mais limpa e corporativa.',
+      v: { ground:'#f5f6f8', side:'#fff', 'side-ink':'#0b1a3a', 'side-muted':'#45516b', 'side-on':'#0033a0', 'side-on-ink':'#fff', 'side-edge':'#d5d9e2', brand:'#0033a0',
+           ink:'#0b1a3a', muted:'#56617a', surface:'#fff', line:'#dfe3ea', 'line-strong':'#0033a0', primary:'#0033a0', 'on-primary':'#fff',
+           board:'#0033a0', 'board-edge':'#2a52b3', 'board-label':'#b8c8ef', tile:'#00287d', 'tile-ink':'#ffffff', 'tile-seam':'#001b57', neg:'#ffb0a3', pos:'#b6f0c4', late:'#d0342c' } },
+    { id: 5, name: 'Mostarda', note: 'Amarelo-mostarda e preto, como placa de obra e etiqueta de máquina. Menu amarelo, plaquetas pretas com dígitos amarelos. A mais ousada.',
+      v: { ground:'#f6f5f1', side:'#f2b705', 'side-ink':'#111', 'side-muted':'#3d3307', 'side-on':'#111', 'side-on-ink':'#f2b705', 'side-edge':'#f2b705', brand:'#111',
+           ink:'#111', muted:'#5c5a52', surface:'#fff', line:'#e0ded6', 'line-strong':'#111', primary:'#111', 'on-primary':'#f2b705',
+           board:'#111', 'board-edge':'#2b2b2b', 'board-label':'#9b978a', tile:'#262626', 'tile-ink':'#f2b705', 'tile-seam':'#000', neg:'#ff8566', pos:'#9ad89a', late:'#c8361b' } },
+    { id: 6, name: 'Vinho e salmão', note: 'O cartão de ponto salmão antigo com tinta vinho. Fundo rosado, menu vinho, plaquetas vinho com dígitos claros. A mais calorosa.',
+      v: { ground:'#f5e6e1', side:'#5a1a2b', 'side-ink':'#fff', 'side-muted':'#e2b9c2', 'side-on':'#7a2a3e', 'side-on-ink':'#fff', 'side-edge':'#5a1a2b', brand:'#ffd9cf',
+           ink:'#2a1217', muted:'#6e5056', surface:'#fffaf8', line:'#ead3cd', 'line-strong':'#5a1a2b', primary:'#5a1a2b', 'on-primary':'#fff',
+           board:'#3b1019', 'board-edge':'#5a2430', 'board-label':'#c9a0a8', tile:'#5a1a2b', 'tile-ink':'#ffe2d9', 'tile-seam':'#2a0a11', neg:'#ff9c86', pos:'#b5e3b0', late:'#c0272d' } },
+    { id: 7, name: 'Noturno', note: 'Versão escura completa, pensada como o tema escuro oficial: grafite, plaquetas amarelo-âmbar e ação em âmbar.',
+      v: { ground:'#17191d', side:'#0f1114', 'side-ink':'#e8e6e1', 'side-muted':'#8d8f94', 'side-on':'#24272d', 'side-on-ink':'#f4c046', 'side-edge':'#24272d', brand:'#f4c046',
+           ink:'#e8e6e1', muted:'#9a9ca1', surface:'#1f2227', line:'#2e3238', 'line-strong':'#4a4f57', primary:'#f4c046', 'on-primary':'#17191d',
+           board:'#0f1114', 'board-edge':'#24272d', 'board-label':'#8d8f94', tile:'#24272d', 'tile-ink':'#f4c046', 'tile-seam':'#050607', neg:'#ff8a72', pos:'#8fdc97', late:'#ff7a5c' } }
+  ];
+  var tpl = document.getElementById('tpl'), root = document.getElementById('variants'), jump = document.getElementById('jump');
+  var show = ['side','primary','board','tile-ink','ground','late'];
+  var labels = { side:'menu', primary:'ação', board:'painel', 'tile-ink':'dígitos', ground:'fundo', late:'atraso/negativo' };
+  P.forEach(function (p) {
+    var s = document.createElement('section'); s.className = 'variant'; s.id = 'p' + p.id;
+    var chips = show.map(function (k) { return '<span class="chip"><i style="background:' + p.v[k] + '"></i>' + labels[k] + ' ' + p.v[k] + '</span>'; }).join('');
+    s.innerHTML = '<div class="vhead"><h2>' + p.id + ' · ' + p.name + '</h2><div class="chips">' + chips + '</div><p>' + p.note + '</p></div><div class="frame"><div class="mock"></div></div>';
+    var mock = s.querySelector('.mock'); mock.appendChild(tpl.content.cloneNode(true));
+    Object.keys(p.v).forEach(function (k) { mock.style.setProperty('--' + k, p.v[k]); });
+    root.appendChild(s);
+    jump.insertAdjacentHTML('beforeend', '<a href="#p' + p.id + '">' + p.id + ' · ' + p.name + '</a>');
+  });
+  function fit() {
+    document.querySelectorAll('.frame').forEach(function (f) {
+      var m = f.querySelector('.mock'), k = f.clientWidth / 1200;
+      m.style.transform = 'scale(' + k + ')'; f.style.height = (720 * k) + 'px';
+    });
+  }
+  window.addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

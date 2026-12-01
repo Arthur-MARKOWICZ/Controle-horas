@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native'
-import { Button, Card, Field, Loading, Notice, Pagination, Title } from '../components/Ui'
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { AppText, Button, Card, Field, Loading, Notice, Pagination, Row, TimeText, Title } from '../components/Ui'
 import { Screen } from '../components/Screen'
 import { deleteUserWorkLog, getUserOutsideScheduleWorkDays, updateUserWorkLog } from '../services/historyService'
 import { listUsers } from '../services/userService'
 import { errorMessage } from '../utils/errorMessage'
-import { formatDate, formatWorkload } from '../utils/format'
+import { formatDate, formatTime, formatWorkload } from '../utils/format'
+import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
+import { fonts, radius, spacing } from '../styles/theme'
 
 const PAGE_SIZE = 10
 
@@ -20,6 +22,7 @@ function instant(value) { return new Date(`${value.replace(' ', 'T')}:00-03:00`)
 
 export default function OutsideScheduleWorkDaysScreen() {
   const { theme } = useTheme()
+  const { isAdmin } = useAuth()
   const [users, setUsers] = useState([])
   const [userId, setUserId] = useState('')
   const [result, setResult] = useState(null)
@@ -81,11 +84,56 @@ export default function OutsideScheduleWorkDaysScreen() {
   }
 
   if (loading && users.length === 0) return <Loading />
-  return <Screen><ScrollView contentContainerStyle={{ gap: 16 }}>
-    <Title subtitle="Revise e corrija registros fechados fora do calendário histórico de jornada.">Dias fora da jornada</Title>
-    <Card><Text style={{ color: theme.text, fontWeight: '700' }}>Usuário</Text>{users.map((user) => <Pressable key={user.id} onPress={() => selectUser(user.id)} style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 8, padding: 10, backgroundColor: userId === user.id ? theme.primary : theme.surface }}><Text style={{ color: userId === user.id ? theme.primaryText : theme.text }}>{user.name} — {user.email}</Text></Pressable>)}</Card>
-    {editing && <Card><Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>Editar registro</Text><Field label="Entrada (AAAA-MM-DD HH:MM)" value={form.entryAt} onChangeText={(entryAt) => setForm({ ...form, entryAt })} placeholder="2026-08-16 08:00" /><Field label="Saída (AAAA-MM-DD HH:MM)" value={form.exitAt} onChangeText={(exitAt) => setForm({ ...form, exitAt })} placeholder="2026-08-16 17:00" /><Button title={saving ? 'Salvando...' : 'Salvar alteração'} disabled={saving} onPress={() => void save()} /><Button title="Cancelar edição" variant="secondary" disabled={saving} onPress={() => { setEditing(null); setForm({ entryAt: '', exitAt: '' }) }} /></Card>}
+  return <Screen><ScrollView contentContainerStyle={styles.content}>
+    <Title subtitle="Dias com trabalho registrado fora da jornada vigente naquela data.">Dias fora da escala</Title>
+    <Card>
+      <AppText variant="section">Usuário</AppText>
+      {users.map((user) => {
+        const selected = userId === user.id
+        return <Pressable key={user.id} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => selectUser(user.id)}
+          style={[styles.option, { borderColor: selected ? theme.primary : theme.line, backgroundColor: selected ? theme.primary : theme.surface }]}>
+          <AppText style={{ color: selected ? theme.onPrimary : theme.ink }}>{user.name} — {user.email}</AppText>
+        </Pressable>
+      })}
+    </Card>
+    {isAdmin && editing && <Card>
+      <AppText variant="section">Editar registro</AppText>
+      <Field time label="Entrada (AAAA-MM-DD HH:MM)" value={form.entryAt} onChangeText={(entryAt) => setForm({ ...form, entryAt })} placeholder="2026-08-16 08:00" />
+      <Field time label="Saída (AAAA-MM-DD HH:MM)" value={form.exitAt} onChangeText={(exitAt) => setForm({ ...form, exitAt })} placeholder="2026-08-16 17:00" />
+      <Button title={saving ? 'Salvando...' : 'Salvar alteração'} disabled={saving} onPress={() => void save()} />
+      <Button title="Cancelar edição" variant="secondary" disabled={saving} onPress={() => { setEditing(null); setForm({ entryAt: '', exitAt: '' }) }} />
+    </Card>}
     <Notice message={error || message} type={error ? 'error' : 'success'} />
-    <Card><Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>Dias encontrados</Text><Text style={{ color: theme.muted }}>Cada data é classificada pela jornada que estava vigente naquele dia.</Text>{loading && <Text style={{ color: theme.muted }}>Carregando...</Text>}{!loading && result?.days?.length === 0 && <Text style={{ color: theme.muted }}>Nenhum dia fora da jornada foi encontrado.</Text>}{result?.days?.map((day) => <View key={day.date} style={{ borderBottomWidth: 1, borderBottomColor: theme.border, paddingVertical: 10, gap: 8 }}><Text style={{ color: theme.text, fontWeight: '700' }}>{formatDate(day.date)} · {formatWorkload(day.workedMinutes)}</Text>{day.workLogs.map((log) => <View key={log.id} style={{ gap: 6 }}><Text style={{ color: theme.text }}>{inputValue(log.entryAt)} — {inputValue(log.exitAt)}</Text><View style={{ flexDirection: 'row', gap: 8 }}><Button title="Editar" variant="secondary" disabled={saving} onPress={() => edit(log)} /><Button title="Excluir" variant="secondary" disabled={saving} onPress={() => remove(log)} /></View></View>)}</View>)}<Pagination pagination={result?.pagination} disabled={loading || saving} onPageChange={setOffset} /></Card>
+    <Card>
+      <View>
+        <AppText variant="section">Dias encontrados</AppText>
+        <AppText variant="small" tone="muted">Cada data é classificada pela jornada vigente naquele dia.</AppText>
+      </View>
+      {loading && <AppText tone="muted">Carregando...</AppText>}
+      {!loading && result?.days?.length === 0 && <AppText tone="muted">Nenhum dia fora da escala foi encontrado.</AppText>}
+      {result?.days?.map((day) => <View key={day.date} style={styles.day}>
+        <Row>
+          <AppText variant="strong">{formatDate(day.date)}</AppText>
+          <TimeText size={14} style={styles.duration}>{formatWorkload(day.workedMinutes)}</TimeText>
+        </Row>
+        {day.workLogs.map((log) => <View key={log.id} style={styles.log}>
+          <TimeText>{formatTime(log.entryAt)} – {formatTime(log.exitAt)}</TimeText>
+          {isAdmin && <View style={styles.actions}>
+            <Button title="Editar" variant="secondary" disabled={saving} onPress={() => edit(log)} />
+            <Button title="Excluir" variant="danger" disabled={saving} onPress={() => remove(log)} />
+          </View>}
+        </View>)}
+      </View>)}
+      <Pagination pagination={result?.pagination} disabled={loading || saving} onPageChange={setOffset} />
+    </Card>
   </ScrollView></Screen>
 }
+
+const styles = StyleSheet.create({
+  content: { gap: spacing.md },
+  option: { borderWidth: 1, borderRadius: radius.control, padding: 10 },
+  day: { gap: spacing.sm, paddingBottom: spacing.sm },
+  duration: { fontFamily: fonts.timeMedium },
+  log: { gap: spacing.sm },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+})

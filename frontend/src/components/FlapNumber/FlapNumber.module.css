@@ -1,0 +1,99 @@
+.flaps {
+  display: inline-flex;
+  --tile-size: 1.5rem;
+  --tile-font: 1.625rem;
+}
+
+.lg {
+  --tile-size: 2rem;
+  --tile-font: 2.25rem;
+}
+
+@media (max-width: 42rem) {
+  .flaps {
+    --tile-size: 1.25rem;
+    --tile-font: 1.375rem;
+  }
+
+  .lg {
+    --tile-size: 1.75rem;
+    --tile-font: 1.875rem;
+  }
+}
+
+.cells {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tile,
+.separator {
+  font-family: var(--font-time);
+  font-weight: 700;
+  font-size: var(--tile-font);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile {
+  position: relative;
+  display: inline-block;
+  width: var(--tile-size);
+  text-align: center;
+  background: var(--tile);
+  color: var(--tile-ink);
+  border-radius: var(--radius-tile);
+  transform-origin: 50% 50%;
+  animation: flip 180ms steps(2, end);
+}
+
+.tile::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--tile-seam);
+}
+
+.separator {
+  padding: 0 2px;
+  color: var(--board-label);
+}
+
+.negative .tile {
+  color: var(--board-negative);
+}
+
+.positive .tile {
+  color: var(--board-positive);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes flip {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile {
+    animation: none;
+  }
+}

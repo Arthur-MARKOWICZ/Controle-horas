@@ -20,6 +20,15 @@ function page(ui: React.ReactNode, path = '/') {
 describe('authentication forms', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
+  it('titles each screen and points new admins to Usuários', () => {
+    const { unmount } = page(<LoginPage />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument()
+    unmount()
+    page(<RegisterPage />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Criar conta' })).toBeInTheDocument()
+    expect(screen.getByText(/em Usuários, você cria gestores/)).toBeInTheDocument()
+  })
+
   it('blocks malformed login data with clear field messages', async () => {
     const user = userEvent.setup(); page(<LoginPage />)
     await user.type(screen.getByLabelText('E-mail'), 'nome')

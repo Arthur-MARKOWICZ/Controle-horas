@@ -45,6 +45,14 @@ export function formatInstantTime(value: string | null | undefined): string {
   }).format(new Date(value))
 }
 
+export function formatInstantDate(value: string | null | undefined): string {
+  if (!value) {
+    return '—'
+  }
+
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short' }).format(new Date(value))
+}
+
 export function formatDisplayDate(date: string | null | undefined): string {
   if (!date) {
     return '—'
@@ -71,6 +79,14 @@ export function getCurrentMonthRange(referenceDate: Date = new Date()): { startD
     startDate: toIsoDate(startDate),
     endDate: toIsoDate(endDate),
   }
+}
+
+/** Semana corrente de segunda a domingo, no calendário local. */
+export function getCurrentWeekRange(referenceDate: Date = new Date()): { startDate: string; endDate: string } {
+  const daysSinceMonday = (referenceDate.getDay() + 6) % 7
+  const monday = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate() - daysSinceMonday)
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6)
+  return { startDate: toIsoDate(monday), endDate: toIsoDate(sunday) }
 }
 
 function toIsoDate(date: Date): string {

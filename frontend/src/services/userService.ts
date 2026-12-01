@@ -9,3 +9,7 @@ export const updateUser = (userId: string, payload: Record<string, unknown>): Pr
   apiRequest(`/api/users/${userId}`, { method: 'PUT', body: JSON.stringify(payload) })
 export const assignManager = (userId: string, managerId: string | null): Promise<ApiResponse<ManagedUser>> =>
   apiRequest(`/api/users/${userId}/manager`, { method: 'PUT', body: JSON.stringify({ managerId }) })
+export const deactivateUser = (userId: string): Promise<ApiResponse<ManagedUser>> =>
+  apiRequest(`/api/users/${userId}/deactivate`, { method: 'POST' })
+export const reactivateUser = (userId: string): Promise<ApiResponse<ManagedUser>> =>
+  apiRequest(`/api/users/${userId}/reactivate`, { method: 'POST' })

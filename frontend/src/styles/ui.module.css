@@ -1,0 +1,359 @@
+/* Primitivas compartilhadas do DESIGN.md. Páginas compõem estas classes;
+   o CSS Module de cada página só traz o layout específico dela. */
+
+/* ---------- página ---------- */
+.page {
+  width: 100%;
+  max-width: 72rem;
+}
+
+.pageHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+.pageTitle {
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.pageSubtitle {
+  margin: var(--space-xs) 0 0;
+  color: var(--muted);
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.centered {
+  min-height: 40vh;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+}
+
+/* ---------- painel (contêiner de tabela/formulário) ---------- */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  padding: 1.125rem 1.375rem;
+}
+
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-sm);
+  margin-bottom: 0.75rem;
+}
+
+.panelTitle {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.panelSubtitle {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* ---------- botões ---------- */
+.button,
+.buttonPrimary,
+.buttonDanger,
+.buttonDangerSolid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: var(--control-height);
+  padding: 0 1.125rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--notice-bg);
+  text-decoration: none;
+}
+
+.buttonPrimary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  padding: 0 1.625rem;
+}
+
+.buttonPrimary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  text-decoration: none;
+}
+
+.buttonDanger {
+  border-color: var(--late);
+  color: var(--late);
+}
+
+.buttonDanger:hover:not(:disabled) {
+  background: var(--late-bg);
+}
+
+.buttonDangerSolid {
+  background: var(--late);
+  border-color: var(--late);
+  color: var(--surface);
+}
+
+.button:disabled,
+.buttonPrimary:disabled,
+.buttonDanger:disabled,
+.buttonDangerSolid:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.buttonSmall {
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+}
+
+/* ---------- tabelas ---------- */
+.tableWrap {
+  position: relative;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  padding: 6px 10px 8px;
+  border-bottom: 2px solid var(--ink);
+  text-align: left;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rowClickable {
+  cursor: pointer;
+}
+
+.rowClickable:hover td {
+  background: var(--notice-bg);
+}
+
+/* ---------- horários (sempre mono tabular) ---------- */
+.time {
+  font-family: var(--font-time);
+  font-weight: 700;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.duration {
+  font-family: var(--font-time);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.late {
+  color: var(--late);
+}
+
+.waiting {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* ---------- estado em texto ---------- */
+.status {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.statusOpen {
+  font-weight: 700;
+  color: var(--link);
+  white-space: nowrap;
+}
+
+/* ---------- formulários ---------- */
+.form {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-md);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 40%, transparent);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.input:focus {
+  border-color: var(--line-strong);
+}
+
+textarea.input {
+  padding: 0.625rem 0.75rem;
+  min-height: 6rem;
+}
+
+.inputError {
+  border-color: var(--late);
+}
+
+.fieldError {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--late);
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-weight: 600;
+}
+
+.checkbox input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--primary);
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+/* ---------- avisos ---------- */
+.alert,
+.notice {
+  margin: 0 0 var(--space-lg);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-panel);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  color: var(--ink);
+}
+
+.alert {
+  background: var(--late-bg);
+}
+
+.alert a {
+  color: var(--late);
+  font-weight: 700;
+}
+
+.notice {
+  background: var(--notice-bg);
+}
+
+.error {
+  margin: 0;
+  color: var(--late);
+  font-weight: 600;
+}
+
+.success {
+  margin: 0;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-md) 0;
+  color: var(--muted);
+}
+
+/* ---------- acessibilidade ---------- */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

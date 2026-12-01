@@ -1,0 +1,34 @@
+.filter {
+  max-width: 28rem;
+}
+
+.timeInput {
+  font-family: var(--font-time);
+  font-variant-numeric: tabular-nums;
+}
+
+.date {
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.logs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.log {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+}
+
+.logActions {
+  display: inline-flex;
+  gap: var(--space-sm);
+}

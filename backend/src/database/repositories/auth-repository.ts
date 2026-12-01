@@ -140,6 +140,10 @@ export class AuthRepository {
     } finally { client.release() }
   }
 
+  async revokeAllPasswordResetTokens(userId: string): Promise<void> {
+    await this.pool.query('UPDATE password_reset_tokens SET used_at=COALESCE(used_at,NOW()) WHERE user_id=$1', [userId])
+  }
+
   async cleanupPasswordResetTokens(): Promise<void> {
     await this.pool.query(`DELETE FROM password_reset_tokens WHERE expires_at < NOW() - INTERVAL '1 day' OR used_at < NOW() - INTERVAL '1 day'`)
   }

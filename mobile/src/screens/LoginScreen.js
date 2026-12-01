@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, Switch, Text, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Switch, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useForm, Controller } from 'react-hook-form'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
 import { errorMessage } from '../utils/errorMessage'
-import { Button, Card, Field, Notice, Title } from '../components/Ui'
+import { AppText, Button, Card, Field, FlapNumber, Notice, Title } from '../components/Ui'
 import { Screen } from '../components/Screen'
 import {
   canUseBiometrics,
@@ -13,6 +14,34 @@ import {
   readRememberedEmail,
   saveRememberedEmail,
 } from '../services/localCredentialsService'
+
+const CLOCK_REFRESH_MS = 15_000
+const clockFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false })
+
+function useSaoPauloClock() {
+  const [now, setNow] = useState(() => clockFormatter.format(new Date()))
+  useEffect(() => {
+    const timer = setInterval(() => setNow(clockFormatter.format(new Date())), CLOCK_REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
+/** Faixa cobalto do topo das telas de autenticação: nome do app e hora atual de Brasília em plaquetas. */
+export function AuthBoard() {
+  const { theme } = useTheme()
+  const insets = useSafeAreaInsets()
+  const now = useSaoPauloClock()
+  return (
+    <View style={[styles.board, { backgroundColor: theme.board, paddingTop: insets.top + 20 }]}>
+      <AppText variant="section" style={{ color: theme.tileInk }}>Controle de horas</AppText>
+      <View style={styles.clock}>
+        <AppText variant="label" style={{ color: theme.boardLabel }}>Agora em Brasília</AppText>
+        <FlapNumber value={now} />
+      </View>
+    </View>
+  )
+}
 
 export default function LoginScreen({ navigation }) {
   const { login, loginWithBiometrics, enableBiometricLogin, isBiometricLoginAvailable } = useAuth()
@@ -77,5 +106,33 @@ export default function LoginScreen({ navigation }) {
       setLoading(false)
     }
   }
-  return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}><Screen><Title subtitle="Acompanhe sua jornada onde estiver.">Controle de horas</Title><Card><Controller control={control} name="email" rules={{ required: 'Informe o e-mail.' }} render={({ field: { onChange, value } }) => <Field label="E-mail" value={value} onChangeText={onChange} keyboardType="email-address" autoCapitalize="none" error={errors.email?.message} />} /><Controller control={control} name="password" rules={{ required: 'Informe a senha.' }} render={({ field: { onChange, value } }) => <Field label="Senha" value={value} onChangeText={onChange} secureTextEntry error={errors.password?.message} />} /><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: theme.text }}>Lembrar e-mail</Text><Switch value={rememberEmail} onValueChange={setRememberEmail} disabled={loading} /></View><Notice message={migrationNotice} /><Notice message={error} /><Button title={loading ? 'Entrando...' : 'Entrar'} disabled={loading} onPress={handleSubmit(submit)} />{biometricAvailable && <Button variant="secondary" title="Entrar com digital ou Face ID" disabled={loading} onPress={() => biometricLogin({ email: getValues('email') })} />}</Card><Text onPress={() => navigation.navigate('Cadastro')} style={{ color: theme.primary, textAlign: 'center', fontWeight: '700' }}>Criar uma conta</Text></Screen></KeyboardAvoidingView>
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: theme.ground }}>
+      <Screen>
+        <AuthBoard />
+        <Title subtitle="Acesse com o e-mail e a senha da sua conta.">Entrar</Title>
+        <Card>
+          <Controller control={control} name="email" rules={{ required: 'Informe o e-mail.' }} render={({ field: { onChange, value } }) => <Field label="E-mail" value={value} onChangeText={onChange} keyboardType="email-address" autoCapitalize="none" error={errors.email?.message} />} />
+          <Controller control={control} name="password" rules={{ required: 'Informe a senha.' }} render={({ field: { onChange, value } }) => <Field label="Senha" value={value} onChangeText={onChange} secureTextEntry error={errors.password?.message} />} />
+          <View style={styles.switchRow}>
+            <AppText>Lembrar e-mail</AppText>
+            <Switch value={rememberEmail} onValueChange={setRememberEmail} disabled={loading} trackColor={{ true: theme.primary }} />
+          </View>
+          <Notice message={migrationNotice} type="info" />
+          <Notice message={error} />
+          <Button title={loading ? 'Entrando...' : 'Entrar'} disabled={loading} onPress={handleSubmit(submit)} />
+          {biometricAvailable && <Button variant="secondary" title="Entrar com digital ou Face ID" disabled={loading} onPress={() => biometricLogin({ email: getValues('email') })} />}
+        </Card>
+        <AppText variant="strong" tone="link" accessibilityRole="link" onPress={() => navigation.navigate('Cadastro')} style={styles.link}>Criar uma conta</AppText>
+      </Screen>
+    </KeyboardAvoidingView>
+  )
 }
+
+const styles = StyleSheet.create({
+  // A faixa encosta nas bordas da tela, anulando o padding de 16 do Screen.
+  board: { marginTop: -16, marginHorizontal: -16, paddingHorizontal: 16, paddingBottom: 20, gap: 16 },
+  clock: { gap: 8 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  link: { textAlign: 'center', paddingVertical: 8 },
+})
