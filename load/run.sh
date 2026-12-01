@@ -20,7 +20,7 @@ trap cleanup EXIT INT TERM
 
 $compose up --build -d postgres migrate backend nginx
 $compose exec -T backend wget -q --spider http://127.0.0.1:8080/ready
-$compose run --rm --no-deps -e LOAD_TEST_CONFIRM=seed -e LOAD_TEST_USER_COUNT=100 backend npm run load:seed
+$compose run --rm --no-deps -e LOAD_TEST_CONFIRM=seed -e LOAD_TEST_USER_COUNT=100 backend seed
 
 containers="$($compose ps -q nginx backend postgres)"
 (

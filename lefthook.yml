@@ -11,15 +11,15 @@
 pre-commit:
   parallel: true
   jobs:
-    - name: backend-lint
-      root: backend/
-      glob: "*.{ts,js,json}"
-      run: npm run lint
+    - name: backend-go-vet
+      root: backend-go/
+      glob: "*.{go,mod,sum}"
+      run: go vet ./...
 
-    - name: backend-test
-      root: backend/
-      glob: "*.{ts,json}"
-      run: npm test
+    - name: backend-go-test
+      root: backend-go/
+      glob: "*.{go,mod,sum}"
+      run: go test ./...
 
     - name: frontend-lint
       root: frontend/

@@ -1,6 +1,6 @@
 # Controle de Horas Mobile
 
-Aplicativo React Native/Expo que consome a API Fastify do monorepo.
+Aplicativo React Native/Expo que consome a API Go do monorepo.
 
 ## Autenticação
 

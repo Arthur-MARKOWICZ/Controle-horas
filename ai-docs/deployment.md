@@ -9,7 +9,7 @@ A VPS é compartilhada com `controle-gastos` e `controle-rotina`. Quem ocupa `80
 O Compose mantém três containers permanentes:
 
 - `nginx`: 32 MiB, publicado só em `127.0.0.1:9180` (HTTP). Serve a SPA e faz proxy da API; confia no `X-Forwarded-For`/`X-Forwarded-Proto` apenas vindos do host ou da rede Docker.
-- `backend`: imagem Go Alpine (binário único, bem menor que o Node); mem_limit 256 MiB e pool PostgreSQL máximo 5. O TypeScript Fastify permanece no repositório só para rollback.
+- `backend`: imagem Go Alpine (binário único); mem_limit 256 MiB e pool PostgreSQL máximo 5.
 - `postgres`: 256 MiB, PostgreSQL 16 com no máximo 20 conexões.
 
 Os logs usam três arquivos rotacionados de 10 MB. Nginx serve a SPA, aplica fallback do React Router, gzip, cache imutável em assets com hash e `no-cache` em `index.html`.
@@ -30,13 +30,13 @@ Exemplo de `DATABASE_URL`: `postgresql://usuario:senha-percent-encoded@postgres:
 
 ## Pipeline de deploy
 
-1. CI executa lint, typecheck, testes, migrations PostgreSQL, builds web/backend TypeScript, job `backend-go` (vet, test, build) e imagens.
-2. O deploy publica imagens imutáveis no GHCR. `BACKEND_IMAGE` é a imagem Go (`backend-go/Dockerfile`, context `backend-go`); o job TypeScript `backend` continua no CI só para rollback.
+1. CI executa job `backend-go` (vet, test, build) com PostgreSQL 16, lint/typecheck/testes/build do frontend, mobile, Playwright e imagens.
+2. O deploy publica imagens imutáveis no GHCR. `BACKEND_IMAGE` é a imagem Go (`backend-go/Dockerfile`, context `backend-go`).
 3. PostgreSQL é iniciado sem alterar o volume existente.
 4. `pg_dump -Fc` é transmitido por SSH ao runner.
 5. `pg_restore --list` valida o dump.
 6. O dump é criptografado com AES-256/PBKDF2 e guardado como artefato privado por 14 dias.
-7. O backend executa `docker compose -f docker-compose.prod.yml run --rm backend migrate` (binário `migrate` da imagem Go; nunca `npm run migrate` na imagem de produção).
+7. O backend executa `docker compose -f docker-compose.prod.yml run --rm backend migrate` (binário `migrate` da imagem Go).
 8. O Compose atualiza os serviços e aguarda `/ready` em `http://127.0.0.1:9180`. O workflow nunca mexe no Nginx do host.
 
 Qualquer falha no backup interrompe o deploy. O workflow `backup.yml` repete o processo mensalmente, no dia 1 às 06:00 UTC.
@@ -59,7 +59,7 @@ Não execute `docker compose down -v` em produção.
 
 V12 é aditiva; usuários, hashes BCrypt, UUIDs e registros permanecem compatíveis. Antes do primeiro cutover, execute o smoke test completo: cadastro, login, configuração, entrada, pausa/almoço, retomada, saída, histórico, banco, exportação, importação e gestão de usuários.
 
-Se readiness, smoke ou consumo falhar, volte a imagem anterior do GHCR (`BACKEND_IMAGE` apontando para o digest/tag publicado antes) e suba o Compose de novo com o **mesmo volume PostgreSQL**. Sessões JWT continuam válidas enquanto `JWT_ACCESS_SECRET` e `JWT_REFRESH_SECRET` não mudarem — não os rodeie no rollback. Só haverá relogin se esses secrets forem alterados. O Fastify em `backend/` permanece no repositório para um rollback de código, mas a imagem publicada em produção é a Go.
+Se readiness, smoke ou consumo falhar, volte a imagem anterior do GHCR (`BACKEND_IMAGE` apontando para o digest/tag publicado antes) e suba o Compose de novo com o **mesmo volume PostgreSQL**. Sessões JWT continuam válidas enquanto `JWT_ACCESS_SECRET` e `JWT_REFRESH_SECRET` não mudarem — não os rodeie no rollback. Só haverá relogin se esses secrets forem alterados.
 
 ## HTTPS
 

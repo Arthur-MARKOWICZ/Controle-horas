@@ -4,11 +4,11 @@ O Controle de Horas registra entrada, pausa, almoço, retomada e saída; calcula
 
 ## Stack vigente
 
-- Backend: Node.js 24, TypeScript strict, Fastify 5, `pg` e JWT access/refresh.
+- Backend: Go 1.22 (`net/http`, `pgx`) e JWT access/refresh.
 - Web: React/TypeScript, Vite, React Router e React Hook Form.
 - Mobile: React Native/Expo em JavaScript.
-- Banco: PostgreSQL 16 e migrations SQL V1–V12.
-- Produção: Nginx, backend e PostgreSQL em Docker Compose.
+- Banco: PostgreSQL 16 e migrations SQL V1–V19.
+- Produção: Nginx, backend Go e PostgreSQL em Docker Compose.
 
 ## Regras essenciais
 
@@ -20,7 +20,3 @@ O Controle de Horas registra entrada, pausa, almoço, retomada e saída; calcula
 - Intervalos que cruzam meia-noite são particionados em `America/Sao_Paulo`.
 - O último fechamento define `ENTRY`, `PAUSE_OR_EXIT` ou `RESUME`.
 - Valores oficiais vêm sempre da API; clientes só formatam ou mostram previews.
-
-## Legado temporário
-
-`back-end/Controle_horas` preserva a implementação Spring somente para comparação e rollback do primeiro cutover. Não desenvolver novas funcionalidades nela nem removê-la antes de backup, paridade, smoke e estabilidade na VM.

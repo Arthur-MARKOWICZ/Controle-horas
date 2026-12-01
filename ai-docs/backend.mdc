@@ -1,34 +1,33 @@
-# Backend TypeScript
+# Backend Go
 
 ## Convenções
 
-- Node.js 24 LTS, TypeScript strict e módulos ESM.
-- Fastify 5 com JSON Schema para entrada e serialização.
-- `pg` com SQL explícito, colunas nomeadas, parâmetros posicionais e transações.
-- Dependências pesadas de CSV, XLSX e PDF são importadas apenas nos fluxos correspondentes.
+- Go 1.22 (`net/http`, sem framework).
+- SQL explícito com `pgx`, colunas nomeadas, parâmetros posicionais e transações.
+- Dependências pesadas de CSV, XLSX e PDF ficam nos fluxos de arquivo.
 - Configuração falha cedo quando secrets, URL do banco ou valores numéricos são inválidos.
+- Envelope público `{ success, message, data }` com status HTTP semântico.
 
 ## Comandos
 
-```powershell
-npm ci
-npm run migrate:dev
-npm run dev
-npm run lint
-npm run typecheck
-npm test
-npm run build
+```bash
+cd backend-go
+go vet ./...
+go test ./...
+go run ./cmd/migrate
+go run ./cmd/server
+go build -o /tmp/server ./cmd/server && go build -o /tmp/migrate ./cmd/migrate && go build -o /tmp/seed ./cmd/seed
 ```
 
-Em imagem compilada, `npm run migrate` executa `dist/database/migrate.js`. O Dockerfile copia os arquivos SQL para o mesmo diretório do JavaScript compilado.
+Integração PostgreSQL roda só com `TEST_DATABASE_URL`. As migrations SQL estão embutidas no binário (`go:embed` em `internal/database`).
 
 ## Saúde e documentação
 
 - `/health`: liveness do processo.
 - `/ready`: readiness com `SELECT 1`.
 - `/actuator/health`: alias de compatibilidade.
-- `/v3/api-docs` e `/swagger-ui.html`: disponíveis apenas quando OpenAPI está habilitado.
+- `/v3/api-docs` e `/swagger-ui.html`: disponíveis quando OpenAPI está habilitado.
 
 ## Segurança operacional
 
-Login e cadastro têm limite de dez tentativas em 15 minutos por IP, rota e e-mail. BCrypt usa `bcryptjs` assíncrono com custo 10. Toda violação do índice único de ponto aberto é convertida em HTTP 409. Uploads aceitam um arquivo de até 2 MB e 5.000 linhas, validam extensão/conteúdo e usam savepoints por linha.
+Login e cadastro têm limite de dez tentativas em 15 minutos por IP, rota e e-mail. BCrypt usa `golang.org/x/crypto/bcrypt` com custo 10. Toda violação do índice único de ponto aberto vira HTTP 409. Uploads aceitam um arquivo de até 2 MB e 5.000 linhas, validam extensão/conteúdo e usam savepoints por linha.
