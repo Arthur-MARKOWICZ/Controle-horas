@@ -16,8 +16,8 @@ services:
       retries: 20
 
   migrate:
-    build: { context: ., dockerfile: backend/Dockerfile }
-    command: ["npm", "run", "migrate"]
+    build: { context: ./backend-go, dockerfile: Dockerfile }
+    command: ["migrate"]
     restart: "no"
     environment: &backend-environment
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/controle_horas
@@ -34,7 +34,7 @@ services:
       postgres: { condition: service_healthy }
 
   backend:
-    build: { context: ., dockerfile: backend/Dockerfile }
+    build: { context: ./backend-go, dockerfile: Dockerfile }
     environment: *backend-environment
     depends_on:
       migrate: { condition: service_completed_successfully }

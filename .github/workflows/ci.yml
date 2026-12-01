@@ -47,6 +47,39 @@ jobs:
       - run: npm run build
         working-directory: backend
 
+  backend-go:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: controle_horas_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d controle_horas_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/controle_horas_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/controle_horas_test
+      JWT_ACCESS_SECRET: ci-access-secret-with-at-least-thirty-two-bytes
+      JWT_REFRESH_SECRET: ci-refresh-secret-with-at-least-thirty-two-bytes
+      NODE_ENV: test
+      COOKIE_SECURE: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+          cache-dependency-path: backend-go/go.sum
+      - run: go vet ./...
+        working-directory: backend-go
+      - run: go test -race ./...
+        working-directory: backend-go
+      - run: go build -o /tmp/server ./cmd/server && go build -o /tmp/migrate ./cmd/migrate
+        working-directory: backend-go
+
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -116,15 +149,15 @@ jobs:
           EXPO_PUBLIC_API_BASE_URL: http://localhost
 
   images:
-    needs: [backend, frontend, e2e, mobile]
+    needs: [backend, backend-go, frontend, e2e, mobile]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
-          context: .
-          file: backend/Dockerfile
+          context: backend-go
+          file: backend-go/Dockerfile
           push: false
           tags: controle-horas-backend:ci
           cache-from: type=gha,scope=backend

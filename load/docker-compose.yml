@@ -18,8 +18,8 @@ services:
       retries: 20
 
   migrate:
-    build: { context: .., dockerfile: backend/Dockerfile }
-    command: ["npm", "run", "migrate"]
+    build: { context: ../backend-go, dockerfile: Dockerfile }
+    command: ["migrate"]
     restart: "no"
     environment: &backend_environment
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/controle_horas_load
@@ -40,7 +40,7 @@ services:
       postgres: { condition: service_healthy }
 
   backend:
-    build: { context: .., dockerfile: backend/Dockerfile }
+    build: { context: ../backend-go, dockerfile: Dockerfile }
     mem_limit: 512m
     cpus: 0.45
     environment: *backend_environment

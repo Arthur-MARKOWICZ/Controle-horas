@@ -4,6 +4,8 @@ import type { FastifyInstance } from 'fastify'
 import pg from 'pg'
 import { buildApp } from '../src/app.js'
 import { runMigrations } from '../src/database/migrate.js'
+import { WorkLogRepository } from '../src/database/repositories/work-log-repository.js'
+import { ConflictError } from '../src/shared/errors.js'
 import type { AppConfig } from '../src/config.js'
 
 const databaseUrl = process.env.TEST_DATABASE_URL
@@ -260,6 +262,42 @@ integration('Fastify with PostgreSQL', () => {
     })
     expect(imported.statusCode).toBe(200)
     expect(imported.json().data).toMatchObject({ importedCount: 1, errorCount: 1 })
+  })
+
+  it('refuses out-of-order clock-in instants under the per-user lock instead of overlapping or failing', async () => {
+    const { userId } = await mobileRegister('ordering@example.com')
+    const repository = new WorkLogRepository(pool)
+    await pool.query(
+      `INSERT INTO work_logs(id,user_id,entry_at,exit_at,close_reason,created_at,updated_at)
+       VALUES ($1,$2,'2026-07-14T11:00:00Z','2026-07-14T13:00:00Z','EXIT',NOW(),NOW())`, [randomUUID(), userId],
+    )
+    const entryBeforeExit = repository.openWorkLog(userId, new Date('2026-07-14T12:00:00Z'))
+    await expect(entryBeforeExit).rejects.toBeInstanceOf(ConflictError)
+    await expect(entryBeforeExit).rejects.toThrow('The entry cannot be earlier than the previous exit.')
+    await repository.openWorkLog(userId, new Date('2026-07-14T13:00:00Z'))
+    const exitBeforeEntry = repository.closeOpenWorkLog(userId, new Date('2026-07-14T12:59:59Z'), 'EXIT')
+    await expect(exitBeforeEntry).rejects.toBeInstanceOf(ConflictError)
+    await expect(exitBeforeEntry).rejects.toThrow('The exit cannot be earlier than the open entry.')
+    expect((await pool.query('SELECT 1 FROM work_logs WHERE user_id=$1 AND exit_at IS NULL', [userId])).rowCount).toBe(1)
+    expect(await repository.closeOpenWorkLog(userId, new Date('2026-07-14T13:00:00Z'), 'EXIT')).toBe(true)
+
+    // Out-of-order concurrent requests: every failure is a 409 and no two logs ever overlap.
+    const base = Date.parse('2026-07-14T14:00:00Z')
+    const operations = Array.from({ length: 40 }, (_, index) => ({ index, at: new Date(base + index * 1_000) }))
+      .sort((left, right) => ((left.index * 7) % 40) - ((right.index * 7) % 40))
+    const results = await Promise.allSettled(operations.map(({ index, at }) => (
+      index % 2 === 0 ? repository.openWorkLog(userId, at) : repository.closeOpenWorkLog(userId, at, 'EXIT')
+    )))
+    for (const result of results) {
+      if (result.status === 'rejected') expect(result.reason).toBeInstanceOf(ConflictError)
+    }
+    const overlaps = await pool.query(
+      `SELECT 1 FROM work_logs a JOIN work_logs b ON a.user_id=b.user_id AND a.id < b.id
+       AND a.entry_at < COALESCE(b.exit_at,'infinity') AND b.entry_at < COALESCE(a.exit_at,'infinity')
+       WHERE a.user_id=$1`, [userId],
+    )
+    expect(overlaps.rowCount).toBe(0)
+    expect((await pool.query('SELECT 1 FROM work_logs WHERE user_id=$1 AND exit_at IS NULL', [userId])).rowCount).toBeLessThanOrEqual(1)
   })
 
   it('allows an administrator to create and edit a forgotten work log, while enforcing its boundaries', async () => {

@@ -89,7 +89,7 @@ jobs:
           set -euo pipefail
           ssh vps 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml stop nginx backend'
           ssh vps 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml exec -T postgres sh -c "pg_restore -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" --clean --if-exists --no-owner --exit-on-error"' < oci.dump
-          ssh vps 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml run --rm backend npm run migrate'
+          ssh vps 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml run --rm backend migrate'
           ssh vps 'cd ~/controle-horas && docker compose -f docker-compose.prod.yml up -d'
           for attempt in $(seq 1 24); do
             if ssh vps 'curl --fail --silent http://127.0.0.1:9180/ready >/dev/null'; then exit 0; fi

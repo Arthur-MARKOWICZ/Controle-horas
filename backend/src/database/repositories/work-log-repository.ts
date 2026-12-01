@@ -60,6 +60,8 @@ const WORKED_DAY_TOTALS_SQL = `
   WHERE id=$1
   RETURNING total_worked_days,scheduled_worked_days,outside_schedule_worked_days`
 
+const ENTRY_ALREADY_OPEN = 'An entry is already open. Pause or register the exit first.'
+
 export class WorkLogRepository {
   constructor(readonly pool: Pool) {}
 
@@ -72,17 +74,30 @@ export class WorkLogRepository {
   }
 
   async openWorkLog(userId: string, entryAt: Date): Promise<void> {
+    // Same per-user lock as closeOpenWorkLog: entry and exit of one user are serialized, so an
+    // instant taken before a concurrent close committed can never create an overlapping log.
+    const client = await this.pool.connect()
     try {
-      await this.pool.query(
+      await client.query('BEGIN')
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [userId])
+      const state = await client.query<{ open: boolean; before_previous_exit: boolean }>(
+        `SELECT EXISTS (SELECT 1 FROM work_logs WHERE user_id=$1 AND exit_at IS NULL) AS open,
+                EXISTS (SELECT 1 FROM work_logs WHERE user_id=$1 AND exit_at > $2) AS before_previous_exit`,
+        [userId, entryAt],
+      )
+      if (state.rows[0]?.open) throw new ConflictError(ENTRY_ALREADY_OPEN)
+      if (state.rows[0]?.before_previous_exit) throw new ConflictError('The entry cannot be earlier than the previous exit.')
+      await client.query(
         'INSERT INTO work_logs(id,user_id,entry_at,created_at,updated_at) VALUES ($1,$2,$3,NOW(),NOW())',
         [randomUUID(), userId, entryAt],
       )
+      await client.query('COMMIT')
     } catch (error) {
-      if ((error as { code?: string }).code === '23505') {
-        throw new ConflictError('An entry is already open. Pause or register the exit first.')
-      }
+      await client.query('ROLLBACK').catch(() => undefined)
+      // The unique partial index stays as the last line of defence.
+      if ((error as { code?: string }).code === '23505') throw new ConflictError(ENTRY_ALREADY_OPEN)
       throw error
-    }
+    } finally { client.release() }
   }
 
   async closeOpenWorkLog(userId: string, exitAt: Date, reason: CloseReason): Promise<boolean> {
@@ -90,15 +105,22 @@ export class WorkLogRepository {
     try {
       await client.query('BEGIN')
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [userId])
-      const result = await client.query(
-        `WITH target AS (
-           SELECT id FROM work_logs WHERE user_id=$1 AND exit_at IS NULL ORDER BY entry_at DESC LIMIT 1 FOR UPDATE
-         ) UPDATE work_logs SET exit_at=$2, close_reason=$3, updated_at=NOW()
-         WHERE id IN (SELECT id FROM target)`, [userId, exitAt, reason],
+      const open = await client.query<{ id: string; entry_at: Date }>(
+        `SELECT id,entry_at FROM work_logs WHERE user_id=$1 AND exit_at IS NULL
+         ORDER BY entry_at DESC LIMIT 1 FOR UPDATE`, [userId],
       )
-      if (result.rowCount) await this.recalculateWorkedDayTotalsInTransaction(userId, client)
+      const target = open.rows[0]
+      if (!target) {
+        await client.query('COMMIT')
+        return false
+      }
+      if (exitAt < target.entry_at) throw new ConflictError('The exit cannot be earlier than the open entry.')
+      await client.query(
+        'UPDATE work_logs SET exit_at=$2, close_reason=$3, updated_at=NOW() WHERE id=$1', [target.id, exitAt, reason],
+      )
+      await this.recalculateWorkedDayTotalsInTransaction(userId, client)
       await client.query('COMMIT')
-      return (result.rowCount || 0) > 0
+      return true
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined)
       throw error
