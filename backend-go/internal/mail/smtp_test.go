@@ -56,6 +56,37 @@ func TestNewSender_RejectsInvalidConfiguration(t *testing.T) {
 	}
 }
 
+func TestNewSender_AcceptsAppPasswordWithSpaces(t *testing.T) {
+	// Gmail-style app passwords are often pasted with spaces; nodemailer accepts them.
+	sender, err := mail.NewSMTPPasswordResetSender(
+		"smtp://user%40example.com:abcd efgh ijkl mnop@smtp.example.com:587",
+		"noreply@example.com",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sender == nil {
+		t.Fatal("expected sender")
+	}
+}
+
+func TestNewSender_AcceptsDisplayNameWithoutAngles(t *testing.T) {
+	// Nodemailer accepts "Name email@host"; Go's net/mail needs "Name <email@host>".
+	for _, from := range []string{
+		"Controle de Horas noreply@example.com",
+		`"Controle de Horas noreply@example.com"`,
+		`"Controle de Horas <noreply@example.com>"`,
+	} {
+		sender, err := mail.NewSMTPPasswordResetSender("smtp://mail.example.com:587", from)
+		if err != nil {
+			t.Fatalf("%q: %v", from, err)
+		}
+		if sender == nil {
+			t.Fatalf("%q: expected sender", from)
+		}
+	}
+}
+
 func TestSender_DeliversThroughSMTP(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
