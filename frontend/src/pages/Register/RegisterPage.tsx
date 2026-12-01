@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useAuth } from '../../hooks/useAuth'
 import { getErrorMessage } from '../../utils/errorMessage'
+import ui from '../../styles/ui.module.css'
 import styles from '../authForms.module.css'
 
 interface RegisterFormValues { name: string; email: string; password: string }
@@ -35,20 +36,22 @@ function RegisterPage() {
 
   return (
     <>
-      <h1 className={styles.title}>Criar conta</h1>
-      <p className={styles.hint}>
-        Contas criadas por aqui são Admin por padrão. Depois, em Configuração, você cria gestores e usuários da sua equipe.
-      </p>
-      <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="name">
+      <header className={styles.header}>
+        <h1 className={ui.pageTitle}>Criar conta</h1>
+        <p className={ui.pageSubtitle}>
+          Contas criadas por aqui são Admin por padrão. Depois, em Usuários, você cria gestores e usuários da sua equipe.
+        </p>
+      </header>
+      <form className={ui.form} onSubmit={handleSubmit(onSubmit)} noValidate>
+        <div className={ui.field}>
+          <label className={ui.label} htmlFor="name">
             Nome
           </label>
           <input
             id="name"
             type="text"
             autoComplete="name"
-            className={`${styles.input} ${errors.name ? styles.inputError : ''}`}
+            className={`${ui.input} ${errors.name ? ui.inputError : ''}`}
             aria-invalid={Boolean(errors.name)}
             {...register('name', {
               required: 'Nome é obrigatório',
@@ -58,18 +61,18 @@ function RegisterPage() {
               },
             })}
           />
-          {errors.name && <p className={styles.errorText}>{errors.name.message}</p>}
+          {errors.name && <p className={ui.fieldError}>{errors.name.message}</p>}
         </div>
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="email">
+        <div className={ui.field}>
+          <label className={ui.label} htmlFor="email">
             E-mail
           </label>
           <input
             id="email"
             type="email"
             autoComplete="email"
-            className={`${styles.input} ${errors.email ? styles.inputError : ''}`}
+            className={`${ui.input} ${errors.email ? ui.inputError : ''}`}
             aria-invalid={Boolean(errors.email)}
             {...register('email', {
               required: 'E-mail é obrigatório',
@@ -79,18 +82,18 @@ function RegisterPage() {
               },
             })}
           />
-          {errors.email && <p className={styles.errorText}>{errors.email.message}</p>}
+          {errors.email && <p className={ui.fieldError}>{errors.email.message}</p>}
         </div>
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="password">
+        <div className={ui.field}>
+          <label className={ui.label} htmlFor="password">
             Senha
           </label>
           <input
             id="password"
             type="password"
             autoComplete="new-password"
-            className={`${styles.input} ${errors.password ? styles.inputError : ''}`}
+            className={`${ui.input} ${errors.password ? ui.inputError : ''}`}
             aria-invalid={Boolean(errors.password)}
             {...register('password', {
               required: 'Senha é obrigatória',
@@ -108,25 +111,27 @@ function RegisterPage() {
               },
             })}
           />
-          {errors.password && <p className={styles.errorText}>{errors.password.message}</p>}
+          {errors.password && <p className={ui.fieldError}>{errors.password.message}</p>}
         </div>
 
         {submitError && (
-          <p className={styles.alert} role="alert">
+          <p className={`${ui.alert} ${styles.alert}`} role="alert">
             {submitError}
           </p>
         )}
 
-        <button className={styles.submit} type="submit" disabled={isSubmitting}>
+        <button className={`${ui.buttonPrimary} ${styles.submit}`} type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Criando conta...' : 'Cadastrar'}
         </button>
       </form>
 
-      <p className={styles.footer}>
-        Já tem conta?
-        {' '}
-        <Link to="/login">Entrar</Link>
-      </p>
+      <div className={styles.links}>
+        <p>
+          Já tem conta?
+          {' '}
+          <Link to="/login">Entrar</Link>
+        </p>
+      </div>
     </>
   )
 }

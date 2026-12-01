@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native'
-import { Button, Card, Field, Loading, Notice, Pagination, Title } from '../components/Ui'
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { AppText, Button, Card, Field, Loading, Notice, Pagination, Row, TimeText, Title } from '../components/Ui'
 import { Screen } from '../components/Screen'
 import { getUserHistory, createUserWorkLog, deleteUserWorkLog, recalculateUserWorkedDays, updateUserWorkLog } from '../services/historyService'
 import { listUsers } from '../services/userService'
 import { errorMessage } from '../utils/errorMessage'
-import { formatSignedDuration } from '../utils/format'
+import { formatDate, formatSignedDuration, formatTime } from '../utils/format'
+import { radius, spacing } from '../styles/theme'
 import { useTheme } from '../contexts/ThemeContext'
 
 const PAGE_SIZE = 10
@@ -174,40 +175,74 @@ export default function WorkLogAdjustmentsScreen({ navigation }) {
 
   const logs = history?.days?.flatMap((day) => day.workLogs.map((log) => ({ date: day.date, log }))) || []
 
-  return <Screen><ScrollView contentContainerStyle={{ gap: 16 }}>
+  return <Screen><ScrollView contentContainerStyle={styles.content}>
     <Title subtitle="Crie ou corrija entrada e saída dos usuários.">Ajustes de ponto</Title>
     <Card>
-      <Text style={{ color: theme.text, fontWeight: '700' }}>Usuário</Text>
-      {users.map((user) => <Pressable key={user.id} onPress={() => selectUser(user.id)} style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 8, padding: 10, backgroundColor: userId === user.id ? theme.primary : theme.surface }}><Text style={{ color: userId === user.id ? theme.primaryText : theme.text }}>{user.name} — {user.email}</Text></Pressable>)}
+      <AppText variant="section">Usuário</AppText>
+      <View accessibilityRole="radiogroup" style={styles.userList}>
+        {users.map((user) => {
+          const selected = userId === user.id
+          return <Pressable key={user.id} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => selectUser(user.id)}
+            style={[styles.userOption, { borderColor: selected ? theme.primary : theme.line, backgroundColor: selected ? theme.primary : theme.surface }]}>
+            <AppText variant="strong" style={selected && { color: theme.onPrimary }}>{user.name}</AppText>
+            <AppText variant="small" tone="muted" style={selected && { color: theme.onPrimary }}>{user.email}</AppText>
+          </Pressable>
+        })}
+      </View>
     </Card>
     <Card>
-      <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>Dias trabalhados</Text>
-      <Text style={{ color: theme.muted }}>Recalcula os totais absolutos dentro e fora da jornada.</Text>
-      <Button title={saving ? 'Recalculando...' : 'Recalcular totais de dias'} disabled={saving || loading || !userId} onPress={() => void recalculateWorkedDays()} />
+      <AppText variant="section">Período dos registros</AppText>
+      <Field time label="Data inicial (AAAA-MM-DD)" value={filters.start} onChangeText={(start) => setFilters({ ...filters, start })} placeholder="2026-07-01" />
+      <Field time label="Data final (AAAA-MM-DD)" value={filters.end} onChangeText={(end) => setFilters({ ...filters, end })} placeholder="2026-07-31" />
+      <Button title={loading ? 'Carregando...' : 'Filtrar registros'} variant="secondary" disabled={loading || saving || !userId} onPress={applyFilters} />
+    </Card>
+    <Card>
+      <AppText variant="section">Dias trabalhados</AppText>
+      <AppText tone="muted">Recalcula os totais absolutos dentro e fora da jornada.</AppText>
+      <Button title={saving ? 'Recalculando...' : 'Recalcular totais de dias'} variant="secondary" disabled={saving || loading || !userId} onPress={() => void recalculateWorkedDays()} />
       <Button title="Ver dias fora da jornada" variant="secondary" disabled={saving} onPress={() => navigation.navigate('Dias fora da jornada')} />
     </Card>
     <Card>
-      <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>Período dos registros</Text>
-      <Field label="Data inicial (AAAA-MM-DD)" value={filters.start} onChangeText={(start) => setFilters({ ...filters, start })} placeholder="2026-07-01" />
-      <Field label="Data final (AAAA-MM-DD)" value={filters.end} onChangeText={(end) => setFilters({ ...filters, end })} placeholder="2026-07-31" />
-      <Button title={loading ? 'Carregando...' : 'Filtrar registros'} disabled={loading || saving || !userId} onPress={applyFilters} />
-    </Card>
-    <Card>
-      <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>{editing ? 'Editar registro' : 'Novo registro'}</Text>
-      <Field label="Entrada (AAAA-MM-DD HH:MM)" value={form.entryAt} onChangeText={(entryAt) => setForm({ ...form, entryAt })} placeholder="2026-07-13 08:00" />
-      <Field label="Saída (AAAA-MM-DD HH:MM)" value={form.exitAt} onChangeText={(exitAt) => setForm({ ...form, exitAt })} placeholder="2026-07-13 17:00" />
-      <Text style={{ color: theme.muted }}>Horários no fuso de São Paulo. Não são permitidos períodos sobrepostos.</Text>
+      <AppText variant="section">{editing ? 'Editar registro' : 'Novo registro'}</AppText>
+      <Field time label="Entrada (AAAA-MM-DD HH:MM)" value={form.entryAt} onChangeText={(entryAt) => setForm({ ...form, entryAt })} placeholder="2026-07-13 08:00" />
+      <Field time label="Saída (AAAA-MM-DD HH:MM)" value={form.exitAt} onChangeText={(exitAt) => setForm({ ...form, exitAt })} placeholder="2026-07-13 17:00" />
+      <AppText variant="small" tone="muted">Horários no fuso de São Paulo. Não são permitidos períodos sobrepostos.</AppText>
       <Button title={saving ? 'Salvando...' : editing ? 'Salvar alteração' : 'Criar registro'} disabled={saving || !userId} onPress={save} />
       {editing && <Button title="Cancelar edição" variant="secondary" onPress={() => { setEditing(null); setForm({ entryAt: '', exitAt: '' }) }} />}
     </Card>
     <Notice message={error || message} type={error ? 'error' : 'success'} />
     <Card>
-      <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>Registros de {activeRange.start} a {activeRange.end}</Text>
-      {history && <Text style={{ color: theme.muted }}>Banco de horas atual: {formatSignedDuration(history.hourBankMinutes)}</Text>}
-      {loading && <Text style={{ color: theme.muted }}>Carregando registros...</Text>}
-      {!loading && logs.length === 0 && <Text style={{ color: theme.muted }}>Nenhum registro encontrado neste período.</Text>}
-      {logs.map(({ date, log }) => <View key={`${date}-${log.id}`} style={{ borderBottomWidth: 1, borderBottomColor: theme.border, paddingVertical: 10, gap: 5 }}><Text style={{ color: theme.text }}>{date}: {inputValue(log.entryAt)} — {log.exitAt ? inputValue(log.exitAt) : 'Em aberto'}</Text><View style={{ flexDirection: 'row', gap: 8 }}><Button title="Editar" variant="secondary" disabled={!log.exitAt || saving} onPress={() => edit(log)} /><Button title="Excluir" variant="secondary" disabled={!log.exitAt || saving} onPress={() => remove(log)} /></View></View>)}
+      <View>
+        <AppText variant="section">Registros de {formatDate(activeRange.start)} a {formatDate(activeRange.end)}</AppText>
+        {history && <View style={styles.inline}><AppText tone="muted">Banco de horas atual: </AppText><TimeText size={15} late={history.hourBankMinutes < 0}>{formatSignedDuration(history.hourBankMinutes)}</TimeText></View>}
+      </View>
+      {loading && <AppText tone="muted">Carregando registros...</AppText>}
+      {!loading && logs.length === 0 && <AppText tone="muted">Nenhum registro encontrado neste período.</AppText>}
+      {logs.map(({ date, log }) => <Row key={`${date}-${log.id}`} style={styles.logRow}>
+        <View style={styles.logInfo}>
+          <AppText variant="strong">{formatDate(date)}</AppText>
+          <View style={styles.inline}>
+            <TimeText>{formatTime(log.entryAt)}</TimeText>
+            <AppText tone="muted"> – </AppText>
+            {log.exitAt ? <TimeText>{formatTime(log.exitAt)}</TimeText> : <TimeText waiting>--:--</TimeText>}
+          </View>
+        </View>
+        <View style={styles.logActions}>
+          <Button title="Editar" variant="secondary" disabled={!log.exitAt || saving} onPress={() => edit(log)} />
+          <Button title="Excluir" variant="danger" disabled={!log.exitAt || saving} onPress={() => remove(log)} />
+        </View>
+      </Row>)}
       <Pagination pagination={history?.pagination} disabled={loading || saving} onPageChange={setOffset} />
     </Card>
   </ScrollView></Screen>
 }
+
+const styles = StyleSheet.create({
+  content: { gap: spacing.md },
+  userList: { gap: spacing.sm },
+  userOption: { borderWidth: 1, borderRadius: radius.control, paddingVertical: 10, paddingHorizontal: 12 },
+  inline: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  logRow: { flexWrap: 'wrap' },
+  logInfo: { gap: 2, flexShrink: 1 },
+  logActions: { flexDirection: 'row', gap: spacing.sm },
+})

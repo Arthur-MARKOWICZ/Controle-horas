@@ -1,93 +1,32 @@
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-
-.label {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.input {
-  width: 100%;
-  padding: 0.75rem 0.875rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.input:focus {
-  outline: 2px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
-  outline-offset: 1px;
-  border-color: var(--color-primary);
-}
-
-.inputError {
-  border-color: var(--color-danger);
-}
-
-.errorText {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--color-danger);
+/* Layout próprio das telas de autenticação; campos, botões e avisos vêm de ui.module.css. */
+.header {
+  margin-bottom: var(--space-sm);
 }
 
 .alert {
   margin: 0;
-  padding: 0.75rem 0.875rem;
-  border-radius: var(--radius-sm);
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
-  font-size: 0.875rem;
 }
 
 .submit {
+  width: 100%;
+  margin-top: var(--space-xs);
+}
+
+.links {
+  display: grid;
+  gap: var(--space-xs);
   margin-top: var(--space-sm);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 600;
-  padding: 0.85rem 1rem;
-  cursor: pointer;
-  min-height: 2.75rem;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
-.submit:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
-
-.submit:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.footer {
+.links p {
   margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-  text-align: center;
 }
 
-.hint {
-  margin: 0 0 var(--space-md);
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-  line-height: 1.45;
+.links a {
+  color: var(--link);
+  font-weight: 600;
 }

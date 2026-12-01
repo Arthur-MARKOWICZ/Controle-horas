@@ -4,6 +4,7 @@ import {
   formatInstantTime,
   formatWorkload,
   getCurrentMonthRange,
+  getCurrentWeekRange,
 } from './formatTime'
 
 describe('formatTime', () => {
@@ -19,6 +20,11 @@ describe('formatTime', () => {
       startDate: '2026-07-01',
       endDate: '2026-07-31',
     })
+  })
+
+  it('returns the current week from monday to sunday', () => {
+    expect(getCurrentWeekRange(new Date('2026-07-15T12:00:00'))).toEqual({ startDate: '2026-07-13', endDate: '2026-07-19' })
+    expect(getCurrentWeekRange(new Date('2026-07-19T12:00:00'))).toEqual({ startDate: '2026-07-13', endDate: '2026-07-19' })
   })
 
   it('formats imported instants in the Sao Paulo timezone', () => {

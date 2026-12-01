@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de horas — 5 direções de design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Cutive+Mono&family=Libre+Franklin:wght@400;600;700&family=Oswald:wght@500;700&family=Overpass+Mono:wght@500;700&family=Overpass:wght@400;600;800&family=Public+Sans:wght@400;600;700&family=Red+Hat+Mono:wght@500;700&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* ---------- página de revisão (neutra de propósito) ---------- */
+  body { margin: 0; background: #ececec; color: #1a1a1a; font: 15px/1.55 system-ui, sans-serif; }
+  .intro { max-width: 68rem; margin: 0 auto; padding: 3rem 1.5rem 1rem; }
+  .intro h1 { font-size: 1.75rem; margin: 0 0 .5rem; letter-spacing: -0.02em; }
+  .intro p { max-width: 70ch; margin: .4rem 0; color: #444; }
+  .data-note { font-size: .85rem; color: #666; }
+  .option { max-width: 78rem; margin: 3rem auto; padding: 0 1.5rem; }
+  .option-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 2rem; margin-bottom: 1.25rem; }
+  .option-head h2 { font-size: 1.6rem; margin: 0 0 .25rem; letter-spacing: -0.02em; }
+  .kind { display: inline-block; font-size: .78rem; font-weight: 600; padding: .15rem .55rem; border-radius: 999px; background: #1a1a1a; color: #fff; margin-bottom: .5rem; }
+  .kind.alt { background: #fff; color: #1a1a1a; border: 1px solid #1a1a1a; }
+  .thesis { font-size: 1.05rem; color: #222; margin: 0; }
+  dl.anatomy { margin: 0; display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: .35rem 1rem; font-size: .92rem; }
+  dl.anatomy dt { font-weight: 600; color: #555; }
+  dl.anatomy dd { margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .chip { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; }
+  .chip i { width: 1.1rem; height: 1.1rem; border-radius: 3px; border: 1px solid rgba(0,0,0,.2); display: inline-block; }
+  .raise { color: #2b4f1c; }
+  .risk { color: #8a2a12; }
+  .frame { width: 100%; overflow: hidden; border-radius: 10px; border: 1px solid #c9c9c9; background: #fff; }
+  .mock { width: 1200px; height: 760px; transform-origin: 0 0; overflow: hidden; position: relative; }
+  .declined { max-width: 78rem; margin: 4rem auto 1rem; padding: 0 1.5rem; }
+  .declined h3 { font-size: 1.05rem; margin: 0 0 .75rem; }
+  .declined ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 2rem; font-size: .88rem; color: #444; }
+  .declined li b { color: #1a1a1a; }
+  .canon { max-width: 78rem; margin: 2rem auto 5rem; padding: 1rem 1.5rem; font-size: .9rem; color: #555; border-top: 1px solid #ccc; }
+  @media (max-width: 52rem) { .option-head { grid-template-columns: 1fr; } .declined ul { grid-template-columns: 1fr; } }
+
+  /* =================== A · PAINEL DE PARTIDAS =================== */
+  .a { background: #f1f2ef; font-family: "Overpass", sans-serif; color: #15181d; }
+  .a-top { height: 64px; background: #0e2f6b; color: #fff; display: flex; align-items: center; padding: 0 28px; gap: 36px; }
+  .a-brand { font-weight: 800; font-size: 19px; letter-spacing: -0.01em; white-space: nowrap; }
+  .a-nav { display: flex; gap: 4px; flex: 1; }
+  .a-nav span { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 64px; font-size: 14px; font-weight: 600; color: #c9d4ea; }
+  .a-nav span b { width: 18px; height: 18px; border-radius: 3px; font: 700 10px/18px "Overpass Mono", monospace; text-align: center; color: #fff; }
+  .a-nav .on { color: #fff; box-shadow: inset 0 -4px 0 #f6c344; }
+  .a-user { font-size: 13px; color: #c9d4ea; white-space: nowrap; }
+  .a-board { background: #16181c; color: #8b9099; padding: 18px 28px 22px; display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr 1fr; gap: 28px; }
+  .a-board h4 { margin: 0 0 8px; font: 600 11px/1 "Overpass", sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+  .a-flaps { display: flex; gap: 3px; }
+  .a-flaps i { font: 700 34px/48px "Overpass Mono", monospace; font-style: normal; width: 30px; text-align: center; background: #23262c; color: #f6c344; border-radius: 3px; position: relative; }
+  .a-flaps i::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #0c0d10; }
+  .a-flaps i.sep { background: none; width: auto; padding: 0 3px; }
+  .a-flaps i.sep::after { display: none; }
+  .a-flaps.big i { font-size: 44px; line-height: 60px; width: 38px; }
+  .a-flaps.big i.sep { width: auto; }
+  .a-flaps.neg i:not(.sep) { color: #ff8a65; }
+  .a-flaps.pos i:not(.sep) { color: #7fd38a; }
+  .a-status { margin-top: 10px; font: 600 12px/1 "Overpass", sans-serif; color: #7fd38a; letter-spacing: .08em; text-transform: uppercase; }
+  .a-main { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0; padding: 0 28px; }
+  .a-act { padding: 28px 28px 28px 0; border-right: 1px solid #cfd2cc; }
+  .a-act h2 { margin: 0 0 6px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .a-act p { margin: 0 0 20px; color: #4a515c; font-size: 15px; }
+  .a-btns { display: flex; gap: 10px; }
+  .a-btn { height: 48px; padding: 0 22px; border-radius: 4px; font: 700 15px/48px "Overpass", sans-serif; border: 2px solid #0e2f6b; color: #0e2f6b; background: transparent; }
+  .a-btn.pri { background: #0e2f6b; color: #fff; padding: 0 32px; }
+  .a-std { padding: 28px 0 28px 28px; }
+  .a-std h3, .a-tt h3 { margin: 0 0 12px; font-size: 15px; font-weight: 800; }
+  .a-fields { display: flex; gap: 12px; align-items: end; }
+  .a-fields label { font-size: 12px; font-weight: 600; color: #4a515c; display: grid; gap: 4px; }
+  .a-fields .inp { width: 110px; height: 42px; border: 1px solid #9aa0a8; border-radius: 4px; background: #fff; font: 500 16px/42px "Overpass Mono", monospace; padding: 0 10px; }
+  .a-small { font-size: 13px; color: #4a515c; margin-top: 10px; }
+  .a-tt { margin: 0 28px; border-top: 2px solid #15181d; padding-top: 18px; }
+  .a-tt table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .a-tt th { text-align: left; font: 600 11px/1 "Overpass", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #6b7280; padding: 0 0 10px; }
+  .a-tt td { padding: 11px 0; border-top: 1px solid #d9dbd6; }
+  .a-tt .t { font: 700 16px "Overpass Mono", monospace; width: 110px; }
+  .a-line { display: inline-block; width: 22px; height: 18px; border-radius: 3px; vertical-align: -3px; margin-right: 8px; font: 700 10px/18px "Overpass Mono", monospace; color: #fff; text-align: center; }
+  .a-ok { color: #1f7a35; font-weight: 700; }
+  .a-live { color: #0e2f6b; font-weight: 800; }
+
+  /* =================== B · CARTÃO DE PONTO =================== */
+  .b { background: #e6ecef; font-family: "Libre Franklin", sans-serif; color: #1d2a33; display: grid; grid-template-columns: 220px 1fr; }
+  .b-side { background: #fff; border-right: 1px solid #b8c7d0; padding: 24px 0; }
+  .b-brand { font-weight: 700; font-size: 17px; padding: 0 22px 22px; color: #2f6d8c; }
+  .b-side nav span { display: block; padding: 9px 22px; font-size: 14px; color: #3b4a55; }
+  .b-side nav .on { background: #e6ecef; color: #1d2a33; font-weight: 700; }
+  .b-side .b-me { position: absolute; bottom: 22px; left: 22px; font-size: 12px; color: #5b6b76; }
+  .b-main { padding: 28px 36px; }
+  .b-head { display: flex; justify-content: space-between; align-items: end; margin-bottom: 20px; }
+  .b-head h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  .b-head p { margin: 4px 0 0; color: #5b6b76; font-size: 14px; }
+  .b-btns { display: flex; gap: 8px; }
+  .b-btn { height: 44px; padding: 0 18px; border: 1px solid #2f6d8c; color: #2f6d8c; background: #fff; border-radius: 6px; font: 600 14px/42px "Libre Franklin", sans-serif; }
+  .b-btn.pri { background: #7a2e7e; border-color: #7a2e7e; color: #fff; padding: 0 26px; }
+  .b-figs { display: flex; background: #fff; border: 1px solid #b8c7d0; border-radius: 8px; margin-bottom: 22px; }
+  .b-figs div { flex: 1; padding: 14px 18px; border-left: 1px solid #d3dde3; }
+  .b-figs div:first-child { border-left: 0; }
+  .b-figs small { display: block; font-size: 12px; color: #5b6b76; }
+  .b-figs strong { font: 400 28px/1.2 "Cutive Mono", monospace; color: #7a2e7e; }
+  .b-figs .red { color: #c0272d; }
+  .b-card { background: #fff; border: 1px solid #b8c7d0; border-radius: 8px; padding: 18px 22px; }
+  .b-card h2 { margin: 0 0 4px; font-size: 16px; }
+  .b-card .sub { margin: 0 0 14px; font-size: 13px; color: #5b6b76; }
+  .b-card table { width: 100%; border-collapse: collapse; }
+  .b-card th { font-size: 11px; font-weight: 700; color: #2f6d8c; text-transform: uppercase; letter-spacing: .08em; text-align: left; padding: 6px 10px; border-bottom: 1px solid #2f6d8c; }
+  .b-card td { padding: 10px; border-bottom: 1px solid #d3dde3; font-size: 14px; }
+  .b-stamp { font: 400 22px "Cutive Mono", monospace; color: #7a2e7e; display: inline-block; transform: rotate(-.6deg); }
+  .b-stamp.late { color: #c0272d; }
+  .b-stamp.open { color: #9db0bc; }
+  .b-day { font-weight: 700; }
+  .b-note { font-size: 12px; color: #c0272d; margin-top: 10px; }
+  .b-legend { display: flex; gap: 18px; font-size: 12px; color: #5b6b76; margin-top: 14px; }
+  .b-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+  /* =================== C · BILHETE =================== */
+  .c { background: #d9dee4; font-family: "Archivo", sans-serif; color: #0b2545; }
+  .c-top { background: #0b2545; color: #fff; height: 58px; display: flex; align-items: center; padding: 0 30px; gap: 30px; border-bottom: 6px solid #c8102e; }
+  .c-brand { font-weight: 800; font-stretch: 75%; font-size: 22px; text-transform: uppercase; letter-spacing: .02em; }
+  .c-nav { display: flex; gap: 22px; flex: 1; font-size: 13px; font-weight: 600; font-stretch: 87%; text-transform: uppercase; letter-spacing: .06em; color: #a9b8cc; }
+  .c-nav .on { color: #fff; }
+  .c-me { font-size: 13px; color: #a9b8cc; }
+  .c-body { padding: 26px 30px; display: grid; grid-template-columns: 1fr 300px; gap: 24px; }
+  .c-coupon { display: grid; grid-template-columns: 1fr 230px; background: #fff; border-radius: 6px; position: relative; }
+  .c-coupon::before { content: ""; position: absolute; top: 12px; bottom: 12px; right: 230px; border-left: 2px dashed #b7c0cc; }
+  .c-cmain { padding: 22px 26px; }
+  .c-chead { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; font-stretch: 75%; text-transform: uppercase; letter-spacing: .1em; color: #5a6b82; border-bottom: 1px solid #0b2545; padding-bottom: 8px; }
+  .c-route { display: flex; align-items: center; gap: 18px; margin: 18px 0; }
+  .c-route .pt small { display: block; font-size: 11px; font-weight: 700; font-stretch: 75%; text-transform: uppercase; letter-spacing: .1em; color: #5a6b82; }
+  .c-route .pt strong { font: 700 40px/1 "Red Hat Mono", monospace; color: #4b3b8f; }
+  .c-route .arc { flex: 1; height: 2px; background: #0b2545; position: relative; }
+  .c-route .arc::after { content: ""; position: absolute; left: 62%; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: #c8102e; }
+  .c-route .arc em { position: absolute; left: 62%; top: 12px; transform: translateX(-40%); font: 700 11px "Red Hat Mono", monospace; color: #c8102e; font-style: normal; white-space: nowrap; }
+  .c-fares { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #0b2545; }
+  .c-fares div { padding: 8px 10px; border-left: 1px solid #0b2545; }
+  .c-fares div:first-child { border-left: 0; }
+  .c-fares small { display: block; font-size: 10px; font-weight: 700; font-stretch: 75%; text-transform: uppercase; letter-spacing: .1em; color: #5a6b82; }
+  .c-fares b { font: 700 20px "Red Hat Mono", monospace; color: #4b3b8f; }
+  .c-fares .neg { color: #c8102e; }
+  .c-btns { display: flex; gap: 8px; margin-top: 18px; }
+  .c-btn { height: 44px; padding: 0 18px; border: 2px solid #0b2545; background: #fff; font: 700 13px/40px "Archivo", sans-serif; font-stretch: 87%; text-transform: uppercase; letter-spacing: .06em; border-radius: 4px; }
+  .c-btn.pri { background: #c8102e; border-color: #c8102e; color: #fff; padding: 0 26px; }
+  .c-stub { padding: 22px 20px; display: grid; align-content: start; gap: 6px; }
+  .c-stub small { font-size: 11px; font-weight: 700; font-stretch: 75%; text-transform: uppercase; letter-spacing: .1em; color: #5a6b82; }
+  .c-stub strong { font: 700 54px/1 "Red Hat Mono", monospace; color: #4b3b8f; }
+  .c-stub p { margin: 6px 0 0; font-size: 13px; color: #33465f; }
+  .c-legs { display: grid; gap: 10px; }
+  .c-legs h3 { margin: 0; font-size: 13px; font-weight: 800; font-stretch: 75%; text-transform: uppercase; letter-spacing: .1em; }
+  .c-leg { background: #fff; border-radius: 6px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; align-items: center; position: relative; overflow: hidden; }
+  .c-leg b { font: 700 17px "Red Hat Mono", monospace; color: #4b3b8f; }
+  .c-leg span { font-size: 12px; color: #5a6b82; display: block; }
+  .c-st { font: 800 12px/1 "Archivo", sans-serif; font-stretch: 75%; text-transform: uppercase; letter-spacing: .12em; border: 2px solid currentColor; padding: 5px 7px; border-radius: 3px; transform: rotate(-4deg); }
+  .c-st.used { color: #4b3b8f; }
+  .c-st.live { color: #1c7c4a; }
+  .c-st.void { color: #c8102e; }
+  .c-std { grid-column: 1; background: #fff; border-radius: 6px; padding: 16px 26px; display: flex; gap: 28px; align-items: center; font-size: 13px; }
+  .c-std .inp { width: 96px; height: 38px; border: 1px solid #0b2545; border-radius: 3px; font: 700 15px/38px "Red Hat Mono", monospace; padding: 0 10px; display: inline-block; margin-left: 8px; }
+
+  /* =================== D · LINHA DO DIA =================== */
+  .d { background: #1c1d1f; font-family: "Schibsted Grotesk", sans-serif; color: #e9e4d8; display: grid; grid-template-columns: 210px 1fr; font-size: 14px; }
+  .d-side { border-right: 1px solid #34363a; padding: 26px 0 0 26px; }
+  .d-brand { font-weight: 700; letter-spacing: .02em; margin-bottom: 30px; }
+  .d-side nav span { display: flex; align-items: center; gap: 12px; padding: 7px 0; color: #9a968d; letter-spacing: .02em; }
+  .d-side nav span::before { content: ""; width: 14px; height: 1px; background: #5a5c60; }
+  .d-side nav .on { color: #e9e4d8; font-weight: 700; }
+  .d-side nav .on::before { width: 28px; height: 2px; background: #ffc400; }
+  .d-main { padding: 26px 34px; }
+  .d-head { display: flex; justify-content: space-between; margin-bottom: 26px; }
+  .d-head h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .04em; }
+  .d-head p { margin: 2px 0 0; color: #9a968d; }
+  .d-rail { position: relative; height: 170px; background: #26282b; border-radius: 4px; margin-bottom: 8px; }
+  .d-rail .ln { position: absolute; bottom: 24px; width: 1px; height: 120px; }
+  .d-rail .ln span { position: absolute; top: -20px; left: 4px; font-size: 12px; white-space: nowrap; color: #e9e4d8; }
+  .d-rail .seg { position: absolute; bottom: 24px; height: 120px; background: rgba(233,228,216,.07); }
+  .d-axis { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; border-top: 1px solid #3a3c40; }
+  .d-axis i { position: absolute; top: 6px; font-style: normal; font-size: 11px; color: #75726b; transform: translateX(-50%); }
+  .d-legend { display: flex; gap: 22px; color: #9a968d; font-size: 12px; margin-bottom: 28px; }
+  .d-legend b { display: inline-block; width: 18px; height: 10px; margin-right: 6px; vertical-align: 0; }
+  .d-figs { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid #3a3c40; border-bottom: 1px solid #3a3c40; margin-bottom: 26px; }
+  .d-figs div { padding: 14px 0; }
+  .d-figs small { display: block; color: #9a968d; letter-spacing: .04em; }
+  .d-figs strong { font-size: 30px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .d-low { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
+  .d-low h3 { margin: 0 0 10px; font-size: 14px; letter-spacing: .04em; }
+  .d-btns { display: flex; gap: 8px; }
+  .d-btn { height: 42px; padding: 0 18px; border: 1px solid #75726b; border-radius: 4px; font: 500 14px/40px "Schibsted Grotesk", sans-serif; color: #e9e4d8; }
+  .d-btn.pri { background: #ffc400; border-color: #ffc400; color: #1c1d1f; font-weight: 700; padding: 0 26px; }
+  .d-low table { width: 100%; border-collapse: collapse; }
+  .d-low td { padding: 8px 0; border-bottom: 1px solid #34363a; font-variant-numeric: tabular-nums; }
+  .d-low td:last-child { color: #9a968d; text-align: right; }
+
+  /* =================== E · FOLHINHA =================== */
+  .e { background: #fff; font-family: "Public Sans", sans-serif; color: #111; }
+  .e-top { height: 56px; border-bottom: 3px solid #111; display: flex; align-items: center; padding: 0 30px; gap: 32px; }
+  .e-brand { font: 700 22px "Oswald", sans-serif; text-transform: uppercase; letter-spacing: .01em; color: #d7261e; }
+  .e-nav { display: flex; gap: 20px; flex: 1; font-size: 14px; font-weight: 600; color: #555; }
+  .e-nav .on { color: #111; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 8px; text-decoration-color: #d7261e; }
+  .e-me { font-size: 13px; color: #555; }
+  .e-body { display: grid; grid-template-columns: 380px 1fr; height: 701px; }
+  .e-sheet { border-right: 3px solid #111; padding: 26px 30px; display: flex; flex-direction: column; }
+  .e-month { font: 700 18px "Oswald", sans-serif; text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; border-bottom: 1px solid #111; padding-bottom: 6px; }
+  .e-dnum { font: 700 190px/0.9 "Oswald", sans-serif; letter-spacing: -0.03em; margin: 14px 0 0; }
+  .e-dname { font: 500 24px "Oswald", sans-serif; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 18px; }
+  .e-exit { border-top: 1px solid #111; border-bottom: 1px solid #111; padding: 12px 0; display: flex; justify-content: space-between; align-items: baseline; }
+  .e-exit small { font-size: 13px; font-weight: 600; }
+  .e-exit strong { font: 700 40px "Oswald", sans-serif; font-variant-numeric: tabular-nums; }
+  .e-rows { margin: 10px 0 18px; font-size: 14px; }
+  .e-rows div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dotted #999; font-variant-numeric: tabular-nums; }
+  .e-rows .neg { color: #d7261e; font-weight: 700; }
+  .e-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+  .e-btn { height: 46px; border: 2px solid #111; text-align: center; font: 700 14px/42px "Public Sans", sans-serif; }
+  .e-btn.pri { grid-column: 1 / -1; background: #d7261e; border-color: #d7261e; color: #fff; }
+  .e-cal { padding: 26px 30px; }
+  .e-calhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+  .e-calhead h2 { margin: 0; font: 700 30px "Oswald", sans-serif; text-transform: uppercase; }
+  .e-calhead span { font-size: 13px; color: #555; }
+  .e-grid { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 2px solid #111; border-left: 1px solid #ccc; }
+  .e-grid .wd { font: 700 12px "Oswald", sans-serif; text-transform: uppercase; letter-spacing: .08em; padding: 6px 8px; border-right: 1px solid #ccc; border-bottom: 1px solid #ccc; }
+  .e-grid .wd.sun { color: #d7261e; }
+  .e-grid .cell { height: 92px; border-right: 1px solid #ccc; border-bottom: 1px solid #ccc; padding: 6px 8px; position: relative; }
+  .e-grid .cell b { font: 700 26px/1 "Oswald", sans-serif; }
+  .e-grid .cell small { position: absolute; left: 8px; bottom: 6px; font-size: 12px; font-variant-numeric: tabular-nums; color: #333; }
+  .e-grid .cell .neg { color: #d7261e; font-weight: 700; }
+  .e-grid .cell em { display: block; font-style: normal; font-size: 10px; line-height: 1.2; margin-top: 4px; color: #d7261e; font-weight: 600; }
+  .e-grid .red b { color: #d7261e; }
+  .e-grid .sat b { color: #9a9a9a; }
+  .e-grid .today { background: #111; color: #fff; }
+  .e-grid .today small { color: #fff; }
+  .e-grid .empty { background: #f4f4f4; }
+  .e-foot { display: flex; gap: 24px; margin-top: 14px; font-size: 13px; }
+  .e-foot strong { font: 700 20px "Oswald", sans-serif; margin-left: 6px; }
+</style>
+</head>
+<body>
+
+<header class="intro">
+  <h1>Controle de horas — 5 direções de design</h1>
+  <p>Cada opção redesenha o <b>Painel</b> do gestor com os mesmos dados e as mesmas ações do sistema atual. Nada de funcionalidade nova; muda só o mundo visual: paleta, tipografia, densidade e um movimento-assinatura próprio de controle de ponto.</p>
+  <p>Todas abandonam o que você apontou como "cara de IA": verde-menta, gradientes radiais no fundo e tudo dentro de card arredondado com sombra.</p>
+  <p class="data-note">Dados ilustrativos (Marina Costa, admin; segunda, 30/11/2026, 14:32). Feriados de novembro são os nacionais reais.</p>
+</header>
+
+<!-- ============================ A ============================ -->
+<section class="option" id="a">
+  <div class="option-head">
+    <div>
+      <span class="kind">A · Sorteada</span>
+      <h2>Painel de Partidas</h2>
+      <p class="thesis">O expediente lido como um quadro de horários de rodoviária. "Saída prevista" é literalmente uma partida: aparece em plaquetas no painel, e os registros do dia seguem o ritmo de colunas de um horário de ônibus.</p>
+    </div>
+    <dl class="anatomy">
+      <dt>Paleta</dt><dd class="chips"><span class="chip"><i style="background:#0e2f6b"></i>azul plataforma</span><span class="chip"><i style="background:#16181c"></i>painel</span><span class="chip"><i style="background:#f6c344"></i>amarelo sódio</span><span class="chip"><i style="background:#f1f2ef"></i>concreto claro</span><span class="chip"><i style="background:#ff8a65"></i>negativo</span><span class="chip"><i style="background:#7fd38a"></i>positivo</span></dd>
+      <dt>Tipografia</dt><dd>Overpass (derivada da Highway Gothic, a letra das placas de estrada) + Overpass Mono para todo horário</dd>
+      <dt>Assinatura</dt><dd>Faixa de painel no topo com os 5 números em plaquetas split-flap; elas viram ao atualizar</dd>
+      <dt>Navegação</dt><dd>Barra superior; cada seção tem uma "linha" com cor e código, como linhas de ônibus</dd>
+      <dt class="raise">Reforço</dt><dd class="raise">Do mapa de zoológico: cor chapada, zero sombra em toda a interface</dd>
+      <dt class="raise">Reforço</dt><dd class="raise">Do feed vertical: a próxima ação ocupa o primeiro plano, sem disputar espaço</dd>
+      <dt class="raise">Reforço</dt><dd class="raise">Do manual com abas: cada seção tem sua cor, usada de forma consistente em todo o produto</dd>
+      <dt class="risk">Risco</dt><dd class="risk">A faixa escura de painel pode parecer "tema de transporte" se for exagerada; ela fica restrita aos números</dd>
+    </dl>
+  </div>
+  <div class="frame"><div class="mock a">
+    <div class="a-top">
+      <div class="a-brand">Controle de horas</div>
+      <div class="a-nav">
+        <span class="on"><b style="background:#e8572a">P</b>Painel</span>
+        <span><b style="background:#2f7bd8">H</b>Histórico</span>
+        <span><b style="background:#c2338a">F</b>Feriados</span>
+        <span><b style="background:#d18f00">A</b>Ajustes</span>
+        <span><b style="background:#3f8f4f">I</b>Importação</span>
+        <span><b style="background:#6b55c9">J</b>Jornada</span>
+        <span><b style="background:#00838f">U</b>Usuários</span>
+      </div>
+      <div class="a-user">Marina Costa · Sair</div>
+    </div>
+    <div class="a-board">
+      <div><h4>Saída prevista</h4><div class="a-flaps big"><i>1</i><i>7</i><i class="sep">:</i><i>2</i><i>3</i></div><div class="a-status">● Em jornada desde 13:02</div></div>
+      <div><h4>Horas hoje</h4><div class="a-flaps"><i>5</i><i class="sep">h</i><i>0</i><i>9</i></div></div>
+      <div><h4>Pausa</h4><div class="a-flaps"><i>0</i><i class="sep">h</i><i>1</i><i>8</i></div></div>
+      <div><h4>Saldo do dia</h4><div class="a-flaps neg"><i class="sep">−</i><i>2</i><i class="sep">h</i><i>5</i><i>1</i></div></div>
+      <div><h4>Banco de horas</h4><div class="a-flaps pos"><i class="sep">+</i><i>6</i><i class="sep">h</i><i>4</i><i>0</i></div></div>
+    </div>
+    <div class="a-main">
+      <div class="a-act">
+        <h2>Você está em jornada</h2>
+        <p>Segunda-feira, 30 de novembro. Faltam 2h51 para completar a carga de 8h00.</p>
+        <div class="a-btns"><span class="a-btn pri">Registrar saída</span><span class="a-btn">Pausar</span><span class="a-btn">Almoço</span></div>
+      </div>
+      <div class="a-std">
+        <h3>Horário padrão</h3>
+        <div class="a-fields"><label>Entrada<span class="inp">08:00</span></label><label>Saída<span class="inp">17:00</span></label><span class="a-btn" style="height:42px;line-height:38px">Salvar</span></div>
+        <div class="a-small">Carga 8h00, almoço de 1h. <u>Editar jornada completa</u></div>
+      </div>
+    </div>
+    <div class="a-tt">
+      <h3>Registros de hoje · 3</h3>
+      <table>
+        <thead><tr><th>Entrada</th><th>Saída</th><th>Motivo</th><th>Situação</th></tr></thead>
+        <tbody>
+          <tr><td class="t">08:04</td><td class="t">10:15</td><td><span class="a-line" style="background:#d18f00">PA</span>Pausa</td><td class="a-ok">Encerrado</td></tr>
+          <tr><td class="t">10:33</td><td class="t">12:01</td><td><span class="a-line" style="background:#6b55c9">AL</span>Almoço</td><td class="a-ok">Encerrado</td></tr>
+          <tr><td class="t">13:02</td><td class="t">—</td><td><span class="a-line" style="background:#e8572a">EM</span>Em andamento</td><td class="a-live">Em andamento</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============================ B ============================ -->
+<section class="option" id="b">
+  <div class="option-head">
+    <div>
+      <span class="kind alt">B · Escolha do Impeccable</span>
+      <h2>Cartão de Ponto</h2>
+      <p class="thesis">A tinta do relógio-ponto mecânico: horários "carimbados" em roxo, e atraso carimbado em vermelho, como os relógios reais fazem. O formulário pré-impresso empresta o azul das linhas; a tabela continua sendo uma tabela de verdade.</p>
+    </div>
+    <dl class="anatomy">
+      <dt>Paleta</dt><dd class="chips"><span class="chip"><i style="background:#e6ecef"></i>papel-cartão</span><span class="chip"><i style="background:#2f6d8c"></i>azul do formulário</span><span class="chip"><i style="background:#7a2e7e"></i>tinta roxa</span><span class="chip"><i style="background:#c0272d"></i>tinta de atraso</span><span class="chip"><i style="background:#fff"></i>branco</span></dd>
+      <dt>Tipografia</dt><dd>Libre Franklin para interface; Cutive Mono (de máquina de escrever) só nos horários carimbados</dd>
+      <dt>Assinatura</dt><dd>Todo horário registrado aparece como carimbo, levemente torto; o que está fora da tolerância sai em vermelho</dd>
+      <dt>Navegação</dt><dd>Menu lateral fixo, bom para as 8 seções do gestor</dd>
+      <dt class="risk">Risco</dt><dd class="risk">É a leitura mais óbvia de "sistema de ponto": familiar e segura, mas pouco surpreendente. A inclinação dos carimbos não pode virar enfeite</dd>
+    </dl>
+  </div>
+  <div class="frame"><div class="mock b">
+    <aside class="b-side">
+      <div class="b-brand">Controle de horas</div>
+      <nav><span class="on">Painel</span><span>Histórico</span><span>Feriados</span><span>Ajustes de ponto</span><span>Importação</span><span>Jornada</span><span>Usuários</span><span>Minha conta</span></nav>
+      <div class="b-me">Marina Costa · Admin<br>Tema escuro · Sair</div>
+    </aside>
+    <main class="b-main">
+      <div class="b-head">
+        <div><h1>Segunda, 30 de novembro</h1><p>Em jornada desde 13:02 · carga 8h00 (08:00–17:00)</p></div>
+        <div class="b-btns"><span class="b-btn">Pausar</span><span class="b-btn">Almoço</span><span class="b-btn pri">Registrar saída</span></div>
+      </div>
+      <div class="b-figs">
+        <div><small>Saída prevista</small><strong>17:23</strong></div>
+        <div><small>Horas hoje</small><strong>5h09</strong></div>
+        <div><small>Tempo em pausa</small><strong>0h18</strong></div>
+        <div><small>Saldo do dia</small><strong class="red">−2h51</strong></div>
+        <div><small>Banco de horas</small><strong>+6h40</strong></div>
+      </div>
+      <section class="b-card">
+        <h2>Cartão da semana</h2>
+        <p class="sub">23 a 30 de novembro</p>
+        <table>
+          <thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Entrada</th><th>Saída</th><th>Entrada</th><th>Saída</th><th>Total</th></tr></thead>
+          <tbody>
+            <tr><td class="b-day">Seg 30</td><td><span class="b-stamp late">08:04</span></td><td><span class="b-stamp">10:15</span></td><td><span class="b-stamp">10:33</span></td><td><span class="b-stamp">12:01</span></td><td><span class="b-stamp">13:02</span></td><td><span class="b-stamp open">--:--</span></td><td>5h09</td></tr>
+            <tr><td class="b-day">Sex 27</td><td><span class="b-stamp">07:58</span></td><td><span class="b-stamp">12:00</span></td><td><span class="b-stamp">13:01</span></td><td><span class="b-stamp">17:12</span></td><td></td><td></td><td>8h13</td></tr>
+            <tr><td class="b-day">Qui 26</td><td><span class="b-stamp">08:00</span></td><td><span class="b-stamp">12:03</span></td><td><span class="b-stamp">13:00</span></td><td><span class="b-stamp">17:40</span></td><td></td><td></td><td>8h43</td></tr>
+            <tr><td class="b-day">Qua 25</td><td><span class="b-stamp late">08:21</span></td><td><span class="b-stamp">12:00</span></td><td><span class="b-stamp">13:02</span></td><td><span class="b-stamp">17:05</span></td><td></td><td></td><td>7h42</td></tr>
+          </tbody>
+        </table>
+        <div class="b-legend"><span><i style="background:#7a2e7e"></i>Registrado</span><span><i style="background:#c0272d"></i>Fora da tolerância</span><span><i style="background:#9db0bc"></i>Aguardando</span></div>
+      </section>
+    </main>
+  </div></div>
+</section>
+
+<!-- ============================ C ============================ -->
+<section class="option" id="c">
+  <div class="option-head">
+    <div>
+      <span class="kind alt">C · Desafiante (competitiva)</span>
+      <h2>Bilhete</h2>
+      <p class="thesis">Cada dia é um bilhete de viagem: a jornada vai de uma entrada a uma saída prevista, com a posição de agora marcada no trajeto. Trechos ficam carimbados como USADO, EM CURSO ou AJUSTADO, o que casa direto com os ajustes de ponto.</p>
+    </div>
+    <dl class="anatomy">
+      <dt>Paleta</dt><dd class="chips"><span class="chip"><i style="background:#0b2545"></i>azul companhia</span><span class="chip"><i style="background:#c8102e"></i>vermelho</span><span class="chip"><i style="background:#4b3b8f"></i>carbono</span><span class="chip"><i style="background:#fff"></i>papel do bilhete</span><span class="chip"><i style="background:#d9dee4"></i>cinza frio</span></dd>
+      <dt>Tipografia</dt><dd>Archivo em versão condensada para títulos em caixa alta; Red Hat Mono para números "de carbono"</dd>
+      <dt>Assinatura</dt><dd>O trajeto do dia (entrada → agora → saída prevista) e os carimbos de estado nos registros e ajustes</dd>
+      <dt>Navegação</dt><dd>Barra superior em caixa alta com faixa vermelha</dd>
+      <dt>Veredito</dt><dd>Competitiva: ganha em clareza do produto (estados carimbados = ajustes), perde em identificação (gestor de RH não pensa em passagem aérea)</dd>
+      <dt class="risk">Risco</dt><dd class="risk">Muita caixa alta e o picote podem cansar em telas de tabela densa, como Usuários e Importação</dd>
+    </dl>
+  </div>
+  <div class="frame"><div class="mock c">
+    <div class="c-top">
+      <div class="c-brand">Controle de horas</div>
+      <div class="c-nav"><span class="on">Painel</span><span>Histórico</span><span>Feriados</span><span>Ajustes</span><span>Importação</span><span>Jornada</span><span>Usuários</span></div>
+      <div class="c-me">Marina Costa · Sair</div>
+    </div>
+    <div class="c-body">
+      <div>
+        <div class="c-coupon">
+          <div class="c-cmain">
+            <div class="c-chead"><span>Jornada · Seg 30 Nov 2026</span><span>Carga 8h00 · 08:00–17:00</span></div>
+            <div class="c-route">
+              <div class="pt"><small>Entrada</small><strong>08:04</strong></div>
+              <div class="arc"><em>agora 14:32</em></div>
+              <div class="pt" style="text-align:right"><small>Saída prevista</small><strong>17:23</strong></div>
+            </div>
+            <div class="c-fares">
+              <div><small>Horas hoje</small><b>5h09</b></div>
+              <div><small>Pausa</small><b>0h18</b></div>
+              <div><small>Saldo do dia</small><b class="neg">−2h51</b></div>
+              <div><small>Banco de horas</small><b>+6h40</b></div>
+            </div>
+            <div class="c-btns"><span class="c-btn pri">Registrar saída</span><span class="c-btn">Pausar</span><span class="c-btn">Almoço</span></div>
+          </div>
+          <div class="c-stub">
+            <small>Saída prevista</small>
+            <strong>17:23</strong>
+            <p>Faltam 2h51. Em jornada desde 13:02.</p>
+          </div>
+        </div>
+      </div>
+      <div class="c-legs">
+        <h3>Registros de hoje</h3>
+        <div class="c-leg"><div><b>08:04 → 10:15</b><span>Pausa</span></div><span class="c-st used">Usado</span></div>
+        <div class="c-leg"><div><b>10:33 → 12:01</b><span>Almoço</span></div><span class="c-st used">Usado</span></div>
+        <div class="c-leg"><div><b>13:02 → —</b><span>Em andamento</span></div><span class="c-st live">Em curso</span></div>
+        <h3 style="margin-top:10px">Último ajuste</h3>
+        <div class="c-leg"><div><b>Qua 25 · 08:21 → 08:02</b><span>Rafael Lima · ajustado por você</span></div><span class="c-st void">Ajustado</span></div>
+      </div>
+      <div class="c-std"><b>Horário padrão</b><span>Entrada<span class="inp">08:00</span></span><span>Saída<span class="inp">17:00</span></span><span class="c-btn">Salvar</span><span style="margin-left:auto;color:#5a6b82">Editar jornada completa →</span></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============================ D ============================ -->
+<section class="option" id="d">
+  <div class="option-head">
+    <div>
+      <span class="kind alt">D · Desafiante (competitiva)</span>
+      <h2>Linha do Dia</h2>
+      <p class="thesis">O dia como um espectro: um trilho das 6h às 22h onde cada batida é um traço fino na hora exata. O estado vem pela forma do traço (cheio = registrado, tracejado = em curso, meia altura = previsto) e não por cor, então até daltônicos leem o dia de relance.</p>
+    </div>
+    <dl class="anatomy">
+      <dt>Paleta</dt><dd class="chips"><span class="chip"><i style="background:#1c1d1f"></i>carvão</span><span class="chip"><i style="background:#e9e4d8"></i>osso</span><span class="chip"><i style="background:#ffc400"></i>sódio (agora)</span><span class="chip"><i style="background:#3fc1e0"></i>entrada</span><span class="chip"><i style="background:#ff5a4e"></i>saída</span><span class="chip"><i style="background:#9b7bff"></i>almoço</span></dd>
+      <dt>Tipografia</dt><dd>Schibsted Grotesk em praticamente um só tamanho; a hierarquia vem de peso e espaçamento</dd>
+      <dt>Assinatura</dt><dd>O trilho do dia: no histórico, vira uma semana de trilhos empilhados, onde dá para comparar dias de olho</dd>
+      <dt>Navegação</dt><dd>Lista lateral com traços; a seção ativa ganha o traço amarelo</dd>
+      <dt>Veredito</dt><dd>Competitiva: é a mais clara para ler a jornada, mas a mais distante do repertório do gestor</dd>
+      <dt class="risk">Risco</dt><dd class="risk">Tema escuro por padrão num escritório iluminado; precisaria de uma versão clara igualmente cuidada. Fica perto do clichê "escuro com uma cor de destaque"</dd>
+    </dl>
+  </div>
+  <div class="frame"><div class="mock d">
+    <aside class="d-side">
+      <div class="d-brand">Controle de horas</div>
+      <nav><span class="on">Painel</span><span>Histórico</span><span>Feriados</span><span>Ajustes de ponto</span><span>Importação</span><span>Jornada</span><span>Usuários</span><span>Minha conta</span></nav>
+    </aside>
+    <main class="d-main">
+      <div class="d-head"><div><h1>Segunda, 30 de novembro</h1><p>Em jornada desde 13:02 · carga 8h00</p></div><div style="color:#9a968d">Marina Costa · Sair</div></div>
+      <!-- trilho 06h–22h: 16h em 922px → 57.6px/h -->
+      <div class="d-rail">
+        <div class="seg" style="left:119px;width:126px"></div>
+        <div class="seg" style="left:262px;width:85px"></div>
+        <div class="seg" style="left:405px;width:86px"></div>
+        <div class="ln" style="left:119px;background:#3fc1e0"><span>08:04</span></div>
+        <div class="ln" style="left:245px;background:#e9e4d8"><span style="left:auto;right:4px">10:15</span></div>
+        <div class="ln" style="left:262px;background:#3fc1e0"><span>10:33</span></div>
+        <div class="ln" style="left:347px;background:#9b7bff"><span>12:01</span></div>
+        <div class="ln" style="left:405px;background:#3fc1e0"><span>13:02</span></div>
+        <div class="ln" style="left:491px;width:3px;background:linear-gradient(90deg,#ffc400 1px,transparent 1px 2px,#ffc400 2px);height:140px"><span style="top:-20px;color:#ffc400">agora 14:32</span></div>
+        <div class="ln" style="left:656px;height:60px;background:repeating-linear-gradient(#ff5a4e 0 4px,transparent 4px 8px)"><span style="top:-20px">saída prevista 17:23</span></div>
+        <div class="d-axis"><i style="left:12px">6h</i><i style="left:115px">8h</i><i style="left:230px">10h</i><i style="left:346px">12h</i><i style="left:461px">14h</i><i style="left:576px">16h</i><i style="left:691px">18h</i><i style="left:806px">20h</i><i style="left:906px">22h</i></div>
+      </div>
+      <div class="d-legend"><span><b style="background:#3fc1e0;height:2px"></b>entrada</span><span><b style="background:#e9e4d8;height:2px"></b>pausa</span><span><b style="background:#9b7bff;height:2px"></b>almoço</span><span><b style="border-top:2px dashed #ff5a4e;height:0"></b>previsto</span><span><b style="border-left:1px solid #ffc400;border-right:1px solid #ffc400;height:10px;width:4px"></b>agora</span></div>
+      <div class="d-figs">
+        <div><small>Saída prevista</small><strong>17:23</strong></div>
+        <div><small>Horas hoje</small><strong>5h09</strong></div>
+        <div><small>Pausa</small><strong>0h18</strong></div>
+        <div><small>Saldo do dia</small><strong style="color:#ff8a7a">−2h51</strong></div>
+        <div><small>Banco de horas</small><strong>+6h40</strong></div>
+      </div>
+      <div class="d-low">
+        <div><h3>Próxima ação</h3><div class="d-btns"><span class="d-btn pri">Registrar saída</span><span class="d-btn">Pausar</span><span class="d-btn">Almoço</span></div>
+          <h3 style="margin-top:22px">Horário padrão</h3><p style="margin:0;color:#9a968d">08:00 – 17:00 · almoço 1h · <u>Editar</u></p></div>
+        <div><h3>Registros de hoje</h3><table><tr><td>08:04 – 10:15</td><td>Pausa</td></tr><tr><td>10:33 – 12:01</td><td>Almoço</td></tr><tr><td>13:02 – em andamento</td><td>Em jornada</td></tr></table></div>
+      </div>
+    </main>
+  </div></div>
+</section>
+
+<!-- ============================ E ============================ -->
+<section class="option" id="e">
+  <div class="option-head">
+    <div>
+      <span class="kind alt">E · Direção própria</span>
+      <h2>Folhinha</h2>
+      <p class="thesis">A folhinha de parede da padaria e do banco: dia gigante em letra condensada, domingos e feriados em vermelho. O mês inteiro fica à vista com o saldo de cada dia, e feriados, emendas e folgas aparecem onde o gestor já espera encontrá-los.</p>
+    </div>
+    <dl class="anatomy">
+      <dt>Paleta</dt><dd class="chips"><span class="chip"><i style="background:#fff"></i>papel branco</span><span class="chip"><i style="background:#111"></i>preto de impressão</span><span class="chip"><i style="background:#d7261e"></i>vermelho de feriado</span><span class="chip"><i style="background:#9a9a9a"></i>sábado</span></dd>
+      <dt>Tipografia</dt><dd>Oswald (condensada) para dia e números grandes; Public Sans para o resto</dd>
+      <dt>Assinatura</dt><dd>A folha do dia "destacada" à esquerda + o mês com saldo por dia; vermelho só significa feriado, domingo ou saldo negativo</dd>
+      <dt>Navegação</dt><dd>Barra superior em texto, com sublinhado vermelho na seção ativa</dd>
+      <dt class="risk">Risco</dt><dd class="risk">Brilha em Histórico e Feriados; nas telas de Usuários e Importação o mundo aparece só pela tipografia e pelas bordas pretas</dd>
+    </dl>
+  </div>
+  <div class="frame"><div class="mock e">
+    <div class="e-top">
+      <div class="e-brand">Controle de horas</div>
+      <div class="e-nav"><span class="on">Painel</span><span>Histórico</span><span>Feriados</span><span>Ajustes de ponto</span><span>Importação</span><span>Jornada</span><span>Usuários</span></div>
+      <div class="e-me">Marina Costa · Sair</div>
+    </div>
+    <div class="e-body">
+      <div class="e-sheet">
+        <div class="e-month"><span>Novembro</span><span>2026</span></div>
+        <div class="e-dnum">30</div>
+        <div class="e-dname">Segunda-feira</div>
+        <div class="e-exit"><small>Saída prevista</small><strong>17:23</strong></div>
+        <div class="e-rows">
+          <div><span>Horas hoje</span><b>5h09 de 8h00</b></div>
+          <div><span>Tempo em pausa</span><b>0h18</b></div>
+          <div><span>Saldo do dia</span><b class="neg">−2h51</b></div>
+          <div><span>Registros</span><b>08:04 · 10:33 · 13:02</b></div>
+        </div>
+        <div class="e-btns"><span class="e-btn pri">Registrar saída</span><span class="e-btn">Pausar</span><span class="e-btn">Almoço</span></div>
+      </div>
+      <div class="e-cal">
+        <div class="e-calhead"><h2>Novembro</h2><span>Saldo por dia · clique num dia para ver os registros</span></div>
+        <div class="e-grid">
+          <div class="wd sun">Dom</div><div class="wd">Seg</div><div class="wd">Ter</div><div class="wd">Qua</div><div class="wd">Qui</div><div class="wd">Sex</div><div class="wd">Sáb</div>
+          <div class="cell red"><b>1</b></div>
+          <div class="cell red"><b>2</b><em>Finados</em></div>
+          <div class="cell"><b>3</b><small>+0h12</small></div>
+          <div class="cell"><b>4</b><small>+0h05</small></div>
+          <div class="cell"><b>5</b><small class="neg">−0h20</small></div>
+          <div class="cell"><b>6</b><small>+1h02</small></div>
+          <div class="cell sat"><b>7</b></div>
+          <div class="cell red"><b>8</b></div>
+          <div class="cell"><b>9</b><small>+0h31</small></div>
+          <div class="cell"><b>10</b><small>0h00</small></div>
+          <div class="cell"><b>11</b><small>+0h44</small></div>
+          <div class="cell"><b>12</b><small class="neg">−8h00</small><em>Falta</em></div>
+          <div class="cell"><b>13</b><small>+0h15</small></div>
+          <div class="cell sat"><b>14</b></div>
+          <div class="cell red"><b>15</b><em>Proclamação da República</em></div>
+          <div class="cell"><b>16</b><small>+0h09</small></div>
+          <div class="cell"><b>17</b><small>+0h50</small></div>
+          <div class="cell"><b>18</b><small>+0h22</small></div>
+          <div class="cell"><b>19</b><small>+0h40</small></div>
+          <div class="cell red"><b>20</b><em>Consciência Negra</em></div>
+          <div class="cell sat"><b>21</b></div>
+          <div class="cell red"><b>22</b></div>
+          <div class="cell"><b>23</b><small>+0h18</small></div>
+          <div class="cell"><b>24</b><small>+0h33</small></div>
+          <div class="cell"><b>25</b><small class="neg">−0h18</small></div>
+          <div class="cell"><b>26</b><small>+0h43</small></div>
+          <div class="cell"><b>27</b><small>+0h13</small></div>
+          <div class="cell sat"><b>28</b></div>
+          <div class="cell red"><b>29</b></div>
+          <div class="cell today"><b>30</b><small>em jornada</small></div>
+          <div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div>
+        </div>
+        <div class="e-foot"><span>Banco de horas<strong>+6h40</strong></span><span>Faltas no mês<strong style="color:#d7261e">1</strong></span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="declined">
+  <h3>Desafiantes descartadas (e o que cada uma deixou na opção A)</h3>
+  <ul>
+    <li><b>Feed vertical de vídeo</b> — perde em identificação e em clareza. Ficou: a próxima ação ocupa o primeiro plano sozinha.</li>
+    <li><b>Manual com abas de acetato</b> — bonito, mas literário demais para um painel. Ficou: cada seção com sua cor, de forma consistente.</li>
+    <li><b>Mapa de zoológico</b> — cores orgânicas não carregam números. Ficou: cor chapada, sem sombra nenhuma.</li>
+    <li><b>Marketing monocromático</b> — é justamente a "cara de IA" que você quer evitar. Nada aproveitado.</li>
+  </ul>
+</section>
+
+<p class="canon"><b>Porta de saída:</b> se nenhuma servir, existe a opção "padrão de mercado" (estilo Factorial ou Tangerino) feita com capricho: menu lateral cinza, tabelas limpas e uma cor de marca. É só pedir.</p>
+
+<script>
+  function fit() {
+    document.querySelectorAll('.frame').forEach(function (f) {
+      var m = f.querySelector('.mock'); var s = f.clientWidth / 1200;
+      m.style.transform = 'scale(' + s + ')'; f.style.height = (760 * s) + 'px';
+    });
+  }
+  window.addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

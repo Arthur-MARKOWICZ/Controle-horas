@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
+import ui from '../../styles/ui.module.css'
 import styles from './HomePlaceholderPage.module.css'
 
 function HomePlaceholderPage() {
@@ -12,17 +13,17 @@ function HomePlaceholderPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <section className={styles.panel}>
-        <h1 className={styles.title}>Olá, {user?.name}</h1>
-        <p className={styles.text}>
-          Login realizado com sucesso. O dashboard será implementado em seguida.
-        </p>
-        <button className={styles.button} type="button" onClick={handleLogout}>
+    <main className={styles.page}>
+      <h1 className={ui.pageTitle}>Olá, {user?.name}</h1>
+      <p className={styles.text}>
+        Login realizado com sucesso. O painel será implementado em seguida.
+      </p>
+      <div>
+        <button className={ui.button} type="button" onClick={handleLogout}>
           Sair
         </button>
-      </section>
-    </div>
+      </div>
+    </main>
   )
 }
 

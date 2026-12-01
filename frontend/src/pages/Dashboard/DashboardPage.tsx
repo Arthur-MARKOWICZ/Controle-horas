@@ -1,20 +1,26 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import MainLayout from '../../layouts/MainLayout'
+import FlapNumber, { type FlapTone } from '../../components/FlapNumber/FlapNumber'
+import TimeCardTable from '../../components/TimeCardTable/TimeCardTable'
 import { useDashboard } from '../../hooks/useDashboard'
+import { useHistory } from '../../hooks/useHistory'
 import {
-  formatDisplayDate,
   formatInstantTime,
   formatSignedDuration,
   formatTimeInput,
   formatWorkload,
+  getCurrentWeekRange,
 } from '../../utils/formatTime'
 import { normalizeWorkDays } from '../../utils/workDays'
+import ui from '../../styles/ui.module.css'
 import styles from './DashboardPage.module.css'
-import type { HolidayDay, WorkLog } from '../../types/api'
+import type { DashboardData, HolidayDay, WorkLog } from '../../types/api'
 
 interface WorkloadFormValues { standardEntryTime: string; standardExitTime: string }
+
+const EMPTY_TIME = '--:--'
 
 function resolveStatusLabel(workLog: WorkLog) {
   if (!workLog.exitAt) {
@@ -37,6 +43,44 @@ function holidayNotice(holiday: HolidayDay): string {
     : '— feriado, mas a carga de trabalho de hoje continua valendo.'
 }
 
+/** "2026-11-30" → "Segunda, 30 de novembro". */
+function formatDayTitle(date: string): string {
+  const day = new Date(`${date}T12:00:00Z`)
+  const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' })
+    .format(day)
+    .replace('-feira', '')
+  const dayAndMonth = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(day)
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${dayAndMonth}`
+}
+
+/** Estado da jornada derivado de nextAction (a API decide; aqui só se nomeia). */
+function resolveJourneyState(dashboard: DashboardData): string {
+  if (dashboard.nextAction === 'PAUSE_OR_EXIT') return 'Em jornada'
+  if (dashboard.nextAction === 'RESUME') {
+    const lastLog = dashboard.workLogs[dashboard.workLogs.length - 1]
+    return lastLog?.closeReason === 'LUNCH' ? 'Em almoço' : 'Em pausa'
+  }
+  return ''
+}
+
+function signedTone(minutes: number): FlapTone {
+  if (minutes < 0) return 'negative'
+  if (minutes > 0) return 'positive'
+  return 'neutral'
+}
+
+interface FlapColumnProps { label: string; value: string | null; tone?: FlapTone; children?: ReactNode }
+
+function FlapColumn({ label, value, tone = 'neutral', children }: FlapColumnProps) {
+  return (
+    <article className={styles.flapColumn}>
+      <h2 className={styles.flapLabel}>{label}</h2>
+      {value ? <FlapNumber value={value} tone={tone} /> : <span className={styles.flapEmpty}>{EMPTY_TIME}</span>}
+      {children}
+    </article>
+  )
+}
+
 function DashboardPage() {
   const {
     dashboard,
@@ -51,6 +95,7 @@ function DashboardPage() {
     registerExit,
     saveDailyWorkload,
   } = useDashboard()
+  const week = useHistory(getCurrentWeekRange())
   const {
     register: registerField,
     handleSubmit,
@@ -81,7 +126,7 @@ function DashboardPage() {
   if (isLoading) {
     return (
       <MainLayout>
-        <main className={styles.centered}><p>Carregando Dashboard...</p></main>
+        <main className={ui.centered}><p>Carregando painel...</p></main>
       </MainLayout>
     )
   }
@@ -89,8 +134,8 @@ function DashboardPage() {
   if (!dashboard) {
     return (
       <MainLayout>
-        <main className={styles.centered}>
-          <p role="alert">{error || 'Não foi possível carregar o Dashboard.'}</p>
+        <main className={ui.centered}>
+          <p className={ui.error} role="alert">{error || 'Não foi possível carregar o painel.'}</p>
         </main>
       </MainLayout>
     )
@@ -99,191 +144,212 @@ function DashboardPage() {
   const nextAction = dashboard.nextAction
   const showLunchAction = dashboard.lunchEnabled === true
   const scheduleConfigured = dashboard.scheduleConfigured === true
+  const journeyState = scheduleConfigured ? resolveJourneyState(dashboard) : ''
+  const balanceToday = dashboard.balanceMinutesToday ?? 0
+  const hourBank = dashboard.hourBankMinutes ?? 0
+  const boardValue = (value: string | null) => (scheduleConfigured ? value : null)
 
   return (
     <MainLayout>
-      <main className={styles.page}>
+      <main className={ui.page}>
+        <header className={ui.pageHeader}>
+          <div>
+            <h1 className={ui.pageTitle}>{formatDayTitle(dashboard.date)}</h1>
+            <p className={ui.pageSubtitle}>
+              {scheduleConfigured ? (
+                <>
+                  {journeyState || 'Sem jornada aberta'} · carga de{' '}
+                  <span className={ui.duration}>{formatWorkload(dashboard.dailyWorkloadMinutes)}</span>
+                </>
+              ) : 'Jornada não configurada'}
+            </p>
+          </div>
+
+          {scheduleConfigured && (
+            <div className={styles.actions}>
+              {nextAction === 'ENTRY' && (
+                <button className={`${ui.buttonPrimary} ${styles.mainAction}`} type="button" onClick={registerEntry} disabled={isSubmitting}>
+                  {isSubmitting ? 'Registrando...' : 'Registrar entrada'}
+                </button>
+              )}
+              {nextAction === 'PAUSE_OR_EXIT' && (
+                <>
+                  <button className={ui.button} type="button" onClick={registerPause} disabled={isSubmitting}>
+                    Pausar
+                  </button>
+                  {showLunchAction && (
+                    <button className={ui.button} type="button" onClick={registerLunch} disabled={isSubmitting}>
+                      Almoço
+                    </button>
+                  )}
+                  <button className={`${ui.buttonPrimary} ${styles.mainAction}`} type="button" onClick={registerExit} disabled={isSubmitting}>
+                    {isSubmitting ? 'Registrando...' : 'Registrar saída'}
+                  </button>
+                </>
+              )}
+              {nextAction === 'RESUME' && (
+                <button className={`${ui.buttonPrimary} ${styles.mainAction}`} type="button" onClick={registerResume} disabled={isSubmitting}>
+                  {isSubmitting ? 'Registrando...' : 'Retomar'}
+                </button>
+              )}
+            </div>
+          )}
+        </header>
+
         {!scheduleConfigured && (
-          <section className={styles.notificationBanner} role="alert">
-            <p className={styles.notificationText}>
+          <section className={ui.alert} role="alert">
+            <p className={styles.noticeText}>
               Sua jornada de trabalho ainda não foi configurada. Defina horários,
               dias de trabalho e almoço para começar a usar o sistema.
             </p>
-            <Link className={styles.notificationButton} to="/settings/schedule">
-              Configurar jornada
-            </Link>
+            <Link to="/settings/schedule">Configurar jornada</Link>
           </section>
         )}
 
         {dashboard.holiday && (
-          <section className={styles.holidayNotice} role="status">
-            <strong>{dashboard.holiday.name}</strong>{' '}
-            <span>{holidayNotice(dashboard.holiday)}</span>
+          <section className={ui.notice} role="status">
+            <p className={styles.noticeText}>
+              <strong>{dashboard.holiday.name}</strong>{' '}
+              <span>{holidayNotice(dashboard.holiday)}</span>
+            </p>
           </section>
         )}
 
-        <p className={styles.date}>{formatDisplayDate(dashboard.date)}</p>
-
-        <section className={styles.summaryGrid} aria-label="Resumo do dia">
-          <article className={styles.summaryCard}>
-            <h2>Saída prevista</h2>
-            <p className={styles.summaryValue}>
-              {dashboard.expectedExitAt ? formatInstantTime(dashboard.expectedExitAt) : '—'}
-            </p>
-          </article>
-          <article className={styles.summaryCard}>
-            <h2>Horas hoje</h2>
-            <p className={styles.summaryValue}>{formatWorkload(dashboard.workedMinutesToday ?? 0)}</p>
-          </article>
-          <article className={styles.summaryCard}>
-            <h2>Tempo em pausa</h2>
-            <p className={styles.summaryValue}>{formatWorkload(dashboard.pausedMinutesToday ?? 0)}</p>
-          </article>
-          <article className={styles.summaryCard}>
-            <h2>Saldo do dia</h2>
-            <p className={styles.summaryValue}>{formatSignedDuration(dashboard.balanceMinutesToday ?? 0)}</p>
-          </article>
-          <article className={styles.summaryCard}>
-            <h2>Banco de horas</h2>
-            <p className={styles.summaryValue}>{formatSignedDuration(dashboard.hourBankMinutes ?? 0)}</p>
-          </article>
-        </section>
-
-        <section className={styles.grid} aria-label="Registro de ponto">
-          <article className={styles.card}>
-            <h2>Registro de ponto</h2>
-            {!scheduleConfigured && (
-              <>
-                <p className={styles.description}>
-                  Configure sua jornada de trabalho antes de registrar o ponto.
-                </p>
-                <button className={styles.actionButton} type="button" disabled>
-                  Configurar jornada primeiro
-                </button>
-              </>
-            )}
-            {scheduleConfigured && nextAction === 'ENTRY' && (
-              <>
-                <p className={styles.description}>Você não possui uma jornada aberta.</p>
-                <button className={styles.actionButton} type="button" onClick={registerEntry} disabled={isSubmitting}>
-                  {isSubmitting ? 'Registrando...' : 'Registrar entrada'}
-                </button>
-              </>
-            )}
-            {scheduleConfigured && nextAction === 'PAUSE_OR_EXIT' && (
-              <>
-                <p className={styles.description}>Sua entrada está em andamento.</p>
-                <div className={styles.actionGroup}>
-                  <button className={styles.secondaryAction} type="button" onClick={registerPause} disabled={isSubmitting}>
-                    Pausar
-                  </button>
-                  {showLunchAction && (
-                    <button className={styles.secondaryAction} type="button" onClick={registerLunch} disabled={isSubmitting}>
-                      Almoço
-                    </button>
-                  )}
-                  <button className={styles.actionButton} type="button" onClick={registerExit} disabled={isSubmitting}>
-                    Registrar saída
-                  </button>
-                </div>
-              </>
-            )}
-            {scheduleConfigured && nextAction === 'RESUME' && (
-              <>
-                <p className={styles.description}>Você está em pausa ou almoço.</p>
-                <button className={styles.actionButton} type="button" onClick={registerResume} disabled={isSubmitting}>
-                  {isSubmitting ? 'Registrando...' : 'Retomar'}
-                </button>
-              </>
-            )}
-          </article>
-
-          <article className={styles.card}>
-            <h2>Horário padrão</h2>
-            {scheduleConfigured ? (
-              <>
-                <p className={styles.description}>
-                  Ajuste entrada e saída. Carga atual: {formatWorkload(dashboard.dailyWorkloadMinutes)}.
-                  {' '}
-                  <Link className={styles.settingsLink} to="/settings/schedule">Editar jornada completa</Link>
-                </p>
-                <form className={styles.workloadForm} onSubmit={handleSubmit(onSubmitWorkload)}>
-                  <div className={styles.timeFields}>
-                    <label htmlFor="standardEntryTime">
-                      Entrada
-                      <input
-                        id="standardEntryTime"
-                        type="time"
-                        disabled={isSubmitting}
-                        {...registerField('standardEntryTime', { required: 'Informe o horário de entrada.' })}
-                      />
-                    </label>
-                    <label htmlFor="standardExitTime">
-                      Saída
-                      <input
-                        id="standardExitTime"
-                        type="time"
-                        disabled={isSubmitting}
-                        {...registerField('standardExitTime', { required: 'Informe o horário de saída.' })}
-                      />
-                    </label>
-                  </div>
-                  <button type="submit" disabled={isSubmitting}>Salvar</button>
-                  {(errors.standardEntryTime || errors.standardExitTime) && (
-                    <p className={styles.fieldError}>
-                      {errors.standardEntryTime?.message || errors.standardExitTime?.message}
-                    </p>
-                  )}
-                </form>
-              </>
-            ) : (
-              <p className={styles.description}>
-                Configure sua jornada completa para definir horários, dias de trabalho e almoço.
-                {' '}
-                <Link className={styles.settingsLink} to="/settings/schedule">Configurar jornada</Link>
+        <section className={styles.board} aria-label="Resumo do dia">
+          <FlapColumn
+            label="Saída prevista"
+            value={boardValue(dashboard.expectedExitAt ? formatInstantTime(dashboard.expectedExitAt) : null)}
+          >
+            {journeyState && (
+              <p className={styles.journeyState}>
+                {journeyState === 'Em jornada' && <span aria-hidden="true">● </span>}
+                {journeyState}
               </p>
             )}
-          </article>
+          </FlapColumn>
+          <FlapColumn label="Horas hoje" value={boardValue(formatWorkload(dashboard.workedMinutesToday ?? 0))} />
+          <FlapColumn label="Tempo em pausa" value={boardValue(formatWorkload(dashboard.pausedMinutesToday ?? 0))} />
+          <FlapColumn
+            label="Saldo do dia"
+            value={boardValue(formatSignedDuration(balanceToday))}
+            tone={balanceToday < 0 ? 'negative' : 'neutral'}
+          />
+          <FlapColumn label="Banco de horas" value={boardValue(formatSignedDuration(hourBank))} tone={signedTone(hourBank)} />
         </section>
 
         {(error || message) && (
-          <p className={error ? styles.error : styles.success} role={error ? 'alert' : 'status'}>
+          <p className={`${error ? ui.error : ui.success} ${styles.feedback}`} role={error ? 'alert' : 'status'}>
             {error || message}
           </p>
         )}
 
-        <section className={styles.tableCard} aria-labelledby="records-title">
-          <div className={styles.tableHeader}>
-            <h2 id="records-title">Registros de hoje</h2>
-            <span>{dashboard.workLogs.length} {dashboard.workLogs.length === 1 ? 'registro' : 'registros'}</span>
-          </div>
-          {dashboard.workLogs.length === 0 ? (
-            <p className={styles.empty}>Nenhum horário registrado hoje.</p>
-          ) : (
-            <div className={styles.tableWrapper}>
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Entrada</th>
-                    <th scope="col">Saída</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dashboard.workLogs.map((workLog) => (
-                    <tr key={workLog.id}>
-                      <td>{formatInstantTime(workLog.entryAt)}</td>
-                      <td>{workLog.exitAt ? formatInstantTime(workLog.exitAt) : 'Em andamento'}</td>
-                      <td>
-                        <span className={workLog.exitAt ? styles.completed : styles.open}>
-                          {resolveStatusLabel(workLog)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <div className={styles.columns}>
+          <section className={ui.panel} aria-labelledby="records-title">
+            <div className={ui.panelHeader}>
+              <h2 id="records-title" className={ui.panelTitle}>Registros de hoje</h2>
+              <span className={ui.muted}>
+                {dashboard.workLogs.length} {dashboard.workLogs.length === 1 ? 'registro' : 'registros'}
+              </span>
             </div>
+            {dashboard.workLogs.length === 0 ? (
+              <p className={ui.empty}>Nenhum horário registrado hoje.</p>
+            ) : (
+              <div className={ui.tableWrap}>
+                <table className={ui.table}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Entrada</th>
+                      <th scope="col">Saída</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboard.workLogs.map((workLog) => (
+                      <tr key={workLog.id}>
+                        <td className={ui.time}>{formatInstantTime(workLog.entryAt)}</td>
+                        <td className={workLog.exitAt ? ui.time : `${ui.time} ${ui.waiting}`}>
+                          {workLog.exitAt ? formatInstantTime(workLog.exitAt) : EMPTY_TIME}
+                        </td>
+                        <td>
+                          <span className={workLog.exitAt ? ui.status : ui.statusOpen}>
+                            {resolveStatusLabel(workLog)}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className={ui.panel} aria-labelledby="schedule-title">
+            <div className={ui.panelHeader}>
+              <div>
+                <h2 id="schedule-title" className={ui.panelTitle}>Horário padrão</h2>
+                {scheduleConfigured && (
+                  <p className={ui.panelSubtitle}>
+                    Carga atual: <span className={ui.duration}>{formatWorkload(dashboard.dailyWorkloadMinutes)}</span>
+                  </p>
+                )}
+              </div>
+              <Link to="/settings/schedule">
+                {scheduleConfigured ? 'Editar jornada completa' : 'Configurar jornada'}
+              </Link>
+            </div>
+            {scheduleConfigured ? (
+              <form className={ui.form} onSubmit={handleSubmit(onSubmitWorkload)}>
+                <div className={ui.fieldRow}>
+                  <label className={ui.field} htmlFor="standardEntryTime">
+                    <span className={ui.label}>Entrada</span>
+                    <input
+                      id="standardEntryTime"
+                      type="time"
+                      className={errors.standardEntryTime ? `${ui.input} ${ui.inputError}` : ui.input}
+                      disabled={isSubmitting}
+                      {...registerField('standardEntryTime', { required: 'Informe o horário de entrada.' })}
+                    />
+                  </label>
+                  <label className={ui.field} htmlFor="standardExitTime">
+                    <span className={ui.label}>Saída</span>
+                    <input
+                      id="standardExitTime"
+                      type="time"
+                      className={errors.standardExitTime ? `${ui.input} ${ui.inputError}` : ui.input}
+                      disabled={isSubmitting}
+                      {...registerField('standardExitTime', { required: 'Informe o horário de saída.' })}
+                    />
+                  </label>
+                </div>
+                {(errors.standardEntryTime || errors.standardExitTime) && (
+                  <p className={ui.fieldError}>
+                    {errors.standardEntryTime?.message || errors.standardExitTime?.message}
+                  </p>
+                )}
+                <div className={ui.formActions}>
+                  <button className={ui.button} type="submit" disabled={isSubmitting}>Salvar</button>
+                </div>
+              </form>
+            ) : (
+              <p className={ui.empty}>
+                Configure sua jornada completa para definir horários, dias de trabalho e almoço.
+              </p>
+            )}
+          </section>
+        </div>
+        <section className={`${ui.panel} ${styles.week}`} aria-labelledby="week-title">
+          <div className={ui.panelHeader}>
+            <h2 id="week-title" className={ui.panelTitle}>Cartão da semana</h2>
+            <span className={ui.panelSubtitle}>Segunda a domingo</span>
+          </div>
+          {week.isLoading ? (
+            <p className={ui.empty}>Carregando semana...</p>
+          ) : week.error || !week.history ? (
+            <p className={ui.error}>Não foi possível carregar o cartão da semana.</p>
+          ) : week.history.days.length === 0 ? (
+            <p className={ui.empty}>Nenhum dia registrado nesta semana.</p>
+          ) : (
+            <TimeCardTable days={week.history.days} />
           )}
         </section>
       </main>

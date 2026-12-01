@@ -1,0 +1,44 @@
+# Production. Rendered by the nginx image entrypoint (envsubst) when
+# NGINX_ENVSUBST_TEMPLATE_DIR=/etc/nginx/https-templates; only ${APP_DOMAIN}
+# is defined, so nginx variables such as $host are left untouched.
+
+server {
+  listen 80;
+  listen [::]:80;
+  server_name ${APP_DOMAIN};
+
+  location /.well-known/acme-challenge/ {
+    root /var/www/certbot;
+  }
+
+  location / {
+    return 301 https://$host$request_uri;
+  }
+}
+
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  http2 on;
+  server_name ${APP_DOMAIN};
+
+  ssl_certificate /etc/letsencrypt/live/${APP_DOMAIN}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${APP_DOMAIN}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:5m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  include /etc/nginx/snippets/app.conf;
+}
+
+# Any other Host (bare IP, scanners): drop the connection.
+server {
+  listen 80 default_server;
+  listen [::]:80 default_server;
+  listen 443 ssl default_server;
+  listen [::]:443 ssl default_server;
+  ssl_reject_handshake on;
+  return 444;
+}

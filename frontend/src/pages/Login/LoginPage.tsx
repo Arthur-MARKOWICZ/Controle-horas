@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useAuth } from '../../hooks/useAuth'
 import { getErrorMessage } from '../../utils/errorMessage'
+import ui from '../../styles/ui.module.css'
 import styles from '../authForms.module.css'
 
 interface LoginFormValues { email: string; password: string }
@@ -34,17 +35,20 @@ function LoginPage() {
 
   return (
     <>
-      <h1 className={styles.title}>Entrar</h1>
-      <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="email">
+      <header className={styles.header}>
+        <h1 className={ui.pageTitle}>Entrar</h1>
+        <p className={ui.pageSubtitle}>Acesse com o e-mail e a senha da sua conta.</p>
+      </header>
+      <form className={ui.form} onSubmit={handleSubmit(onSubmit)} noValidate>
+        <div className={ui.field}>
+          <label className={ui.label} htmlFor="email">
             E-mail
           </label>
           <input
             id="email"
             type="email"
             autoComplete="email"
-            className={`${styles.input} ${errors.email ? styles.inputError : ''}`}
+            className={`${ui.input} ${errors.email ? ui.inputError : ''}`}
             aria-invalid={Boolean(errors.email)}
             {...register('email', {
               required: 'E-mail é obrigatório',
@@ -54,18 +58,18 @@ function LoginPage() {
               },
             })}
           />
-          {errors.email && <p className={styles.errorText}>{errors.email.message}</p>}
+          {errors.email && <p className={ui.fieldError}>{errors.email.message}</p>}
         </div>
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="password">
+        <div className={ui.field}>
+          <label className={ui.label} htmlFor="password">
             Senha
           </label>
           <input
             id="password"
             type="password"
             autoComplete="current-password"
-            className={`${styles.input} ${errors.password ? styles.inputError : ''}`}
+            className={`${ui.input} ${errors.password ? ui.inputError : ''}`}
             aria-invalid={Boolean(errors.password)}
             {...register('password', {
               required: 'Senha é obrigatória',
@@ -75,27 +79,28 @@ function LoginPage() {
               },
             })}
           />
-          {errors.password && <p className={styles.errorText}>{errors.password.message}</p>}
+          {errors.password && <p className={ui.fieldError}>{errors.password.message}</p>}
         </div>
 
         {submitError && (
-          <p className={styles.alert} role="alert">
+          <p className={`${ui.alert} ${styles.alert}`} role="alert">
             {submitError}
           </p>
         )}
 
-        <button className={styles.submit} type="submit" disabled={isSubmitting}>
+        <button className={`${ui.buttonPrimary} ${styles.submit}`} type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Entrando...' : 'Entrar'}
         </button>
       </form>
 
-      <p className={styles.footer}><Link to="/reset-password">Esqueceu a senha?</Link></p>
-
-      <p className={styles.footer}>
-        Não tem conta?
-        {' '}
-        <Link to="/register">Cadastre-se</Link>
-      </p>
+      <div className={styles.links}>
+        <p><Link to="/reset-password">Esqueceu a senha?</Link></p>
+        <p>
+          Não tem conta?
+          {' '}
+          <Link to="/register">Cadastre-se</Link>
+        </p>
+      </div>
     </>
   )
 }

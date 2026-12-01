@@ -2,22 +2,12 @@ import { useForm } from 'react-hook-form'
 import MainLayout from '../../layouts/MainLayout'
 import { useHistory } from '../../hooks/useHistory'
 import Pagination from '../../components/Pagination/Pagination'
-import {
-  formatShortDate,
-  formatSignedDuration,
-  formatInstantTime,
-  formatWorkload,
-} from '../../utils/formatTime'
-import type { HolidayDay } from '../../types/api'
+import TimeCardTable from '../../components/TimeCardTable/TimeCardTable'
+import { formatSignedDuration, formatWorkload } from '../../utils/formatTime'
+import ui from '../../styles/ui.module.css'
 import styles from './HistoryPage.module.css'
 
 interface HistoryFormValues { startDate: string; endDate: string }
-
-function holidayLabel(holiday: HolidayDay): string {
-  if (holiday.kind === 'BRIDGE') return 'Emenda'
-  if (holiday.kind === 'OBSERVED') return 'Folga transferida'
-  return holiday.dayOff ? 'Feriado' : 'Feriado trabalhado normalmente'
-}
 
 function HistoryPage() {
   const {
@@ -58,157 +48,126 @@ function HistoryPage() {
     return true
   }
 
+  const busy = isLoading || isExporting
+  const periodError = errors.startDate?.message || errors.endDate?.message
+  const dayCount = history ? history.pagination?.total ?? history.days.length : 0
+
   return (
     <MainLayout>
-      <main className={styles.page}>
-        <header className={styles.header}>
-          <h1>Histórico</h1>
-          <p className={styles.description}>Consulte os dias trabalhados por período.</p>
+      <main className={ui.page}>
+        <header className={ui.pageHeader}>
+          <div>
+            <h1 className={ui.pageTitle}>Histórico</h1>
+            <p className={ui.pageSubtitle}>Consulte os dias trabalhados por período.</p>
+          </div>
+          <div className={ui.headerActions}>
+            <button
+              type="button"
+              className={ui.button}
+              disabled={busy || !history}
+              onClick={() => exportHistory('xlsx')}
+            >
+              {isExporting ? 'Exportando...' : 'Exportar Excel'}
+            </button>
+            <button
+              type="button"
+              className={ui.button}
+              disabled={busy || !history}
+              onClick={() => exportHistory('pdf')}
+            >
+              {isExporting ? 'Exportando...' : 'Exportar PDF'}
+            </button>
+          </div>
         </header>
 
-        <section className={styles.filterCard} aria-label="Filtro de período">
-          <form className={styles.filterForm} onSubmit={handleSubmit(onSubmit)}>
-            <label htmlFor="startDate">
-              Data inicial
-              <input
-                id="startDate"
-                type="date"
-                disabled={isLoading || isExporting}
-                {...register('startDate', {
-                  required: 'Informe a data inicial.',
-                  validate: (value, formValues) => validatePeriod(value, formValues.endDate),
-                })}
-              />
-            </label>
-            <label htmlFor="endDate">
-              Data final
-              <input
-                id="endDate"
-                type="date"
-                disabled={isLoading || isExporting}
-                {...register('endDate', {
-                  required: 'Informe a data final.',
-                  validate: (value, formValues) => validatePeriod(formValues.startDate, value),
-                })}
-              />
-            </label>
-            <div className={styles.filterActions}>
-              <button type="submit" disabled={isLoading || isExporting}>
+        <div className={ui.stack}>
+          <section className={ui.panel} aria-label="Filtro de período">
+            <form className={styles.filterForm} onSubmit={handleSubmit(onSubmit)}>
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor="startDate">Data inicial</label>
+                <input
+                  id="startDate"
+                  type="date"
+                  className={errors.startDate ? `${ui.input} ${ui.inputError}` : ui.input}
+                  disabled={busy}
+                  {...register('startDate', {
+                    required: 'Informe a data inicial.',
+                    validate: (value, formValues) => validatePeriod(value, formValues.endDate),
+                  })}
+                />
+              </div>
+              <div className={ui.field}>
+                <label className={ui.label} htmlFor="endDate">Data final</label>
+                <input
+                  id="endDate"
+                  type="date"
+                  className={errors.endDate ? `${ui.input} ${ui.inputError}` : ui.input}
+                  disabled={busy}
+                  {...register('endDate', {
+                    required: 'Informe a data final.',
+                    validate: (value, formValues) => validatePeriod(formValues.startDate, value),
+                  })}
+                />
+              </div>
+              <button type="submit" className={ui.buttonPrimary} disabled={busy}>
                 {isLoading ? 'Carregando...' : 'Filtrar'}
               </button>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={isLoading || isExporting || !history}
-                onClick={() => exportHistory('xlsx')}
-              >
-                {isExporting ? 'Exportando...' : 'Exportar Excel'}
-              </button>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={isLoading || isExporting || !history}
-                onClick={() => exportHistory('pdf')}
-              >
-                {isExporting ? 'Exportando...' : 'Exportar PDF'}
-              </button>
-            </div>
-          </form>
-          {(errors.startDate || errors.endDate) && (
-            <p className={styles.fieldError}>{errors.startDate?.message || errors.endDate?.message}</p>
+            </form>
+            {periodError && <p className={`${ui.fieldError} ${styles.periodError}`}>{periodError}</p>}
+          </section>
+
+          {(error || exportError) && (
+            <p className={ui.alert} role="alert">{error || exportError}</p>
           )}
-        </section>
 
-        {(error || exportError) && (
-          <p className={styles.error} role="alert">{error || exportError}</p>
-        )}
+          {isLoading && !history && (
+            <p className={ui.muted}>Carregando histórico...</p>
+          )}
 
-        {isLoading && !history && (
-          <p className={styles.loading}>Carregando histórico...</p>
-        )}
-
-        {history && (
-          <>
-            <section className={styles.summaryGrid} aria-label="Resumo do período">
-              <article className={styles.summaryCard}>
-                <h2>Horas trabalhadas</h2>
-                <p className={styles.summaryValue}>{formatWorkload(history.totalWorkedMinutes)}</p>
-              </article>
-              <article className={styles.summaryCard}>
-                <h2>Saldo do período</h2>
-                <p className={styles.summaryValue}>{formatSignedDuration(history.totalBalanceMinutes)}</p>
-              </article>
-              <article className={styles.summaryCard}>
-                <h2>Banco acumulado</h2>
-                <p className={styles.summaryValue}>{formatSignedDuration(history.hourBankMinutes)}</p>
-              </article>
-              <article className={styles.summaryCard}>
-                <h2>Dias trabalhados</h2>
-                <p className={styles.summaryValue}>{history.workedDayTotals.total}</p>
-                <p className={styles.summaryDetail}>
-                  {history.workedDayTotals.inSchedule} na jornada · {history.workedDayTotals.outsideSchedule} fora da jornada
-                </p>
-              </article>
-            </section>
-
-            <section className={styles.tableCard} aria-labelledby="history-title">
-              <div className={styles.tableHeader}>
-                <h2 id="history-title">Dias do período</h2>
-                <span>
-                  {history.pagination?.total ?? history.days.length} {(history.pagination?.total ?? history.days.length) === 1 ? 'dia' : 'dias'}
-                </span>
-              </div>
-
-              {history.days.length === 0 ? (
-                <p className={styles.empty}>Nenhum registro encontrado no período.</p>
-              ) : (
-                <div className={styles.tableWrapper}>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Data</th>
-                        <th scope="col">Primeira entrada</th>
-                        <th scope="col">Última saída</th>
-                        <th scope="col">Horas trabalhadas</th>
-                        <th scope="col">Pausa</th>
-                        <th scope="col">Saldo</th>
-                        <th scope="col">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {history.days.map((day) => (
-                        <tr key={day.date}>
-                          <td>
-                            {formatShortDate(day.date)}
-                            {day.holiday && (
-                              <span className={styles.holidayBadge} title={day.holiday.name}>
-                                {holidayLabel(day.holiday)}
-                              </span>
-                            )}
-                          </td>
-                          <td>{formatInstantTime(day.firstEntryAt)}</td>
-                          <td>{formatInstantTime(day.lastExitAt)}</td>
-                          <td>{formatWorkload(day.workedMinutes)}</td>
-                          <td>{formatWorkload(day.pausedMinutes ?? 0)}</td>
-                          <td>{formatSignedDuration(day.balanceMinutes)}</td>
-                          <td>
-                            <span className={day.isComplete ? styles.completed : styles.open}>
-                              {day.isComplete ? 'Completo' : 'Em andamento'}
-                            </span>
-                            {day.workedOnHoliday && (
-                              <span className={styles.workedOnHolidayBadge}>Trabalhou no feriado</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          {history && (
+            <>
+              <section className={`${ui.panel} ${styles.summary}`} aria-label="Resumo do período">
+                <div className={styles.summaryItem}>
+                  <h2 className={styles.summaryLabel}>Horas trabalhadas</h2>
+                  <p className={`${ui.duration} ${styles.summaryValue}`}>{formatWorkload(history.totalWorkedMinutes)}</p>
                 </div>
-              )}
-              <Pagination pagination={history.pagination} disabled={isLoading || isExporting} onPageChange={(offset) => void changePage(offset)} />
-            </section>
-          </>
-        )}
+                <div className={styles.summaryItem}>
+                  <h2 className={styles.summaryLabel}>Saldo do período</h2>
+                  <p className={`${ui.duration} ${styles.summaryValue} ${history.totalBalanceMinutes < 0 ? ui.late : ''}`}>
+                    {formatSignedDuration(history.totalBalanceMinutes)}
+                  </p>
+                </div>
+                <div className={styles.summaryItem}>
+                  <h2 className={styles.summaryLabel}>Banco acumulado</h2>
+                  <p className={`${ui.duration} ${styles.summaryValue} ${history.hourBankMinutes < 0 ? ui.late : ''}`}>
+                    {formatSignedDuration(history.hourBankMinutes)}
+                  </p>
+                </div>
+                <div className={styles.summaryItem}>
+                  <h2 className={styles.summaryLabel}>Dias trabalhados</h2>
+                  <p className={styles.summaryValue}>{history.workedDayTotals.total}</p>
+                  <p className={`${ui.muted} ${styles.summaryDetail}`}>
+                    {history.workedDayTotals.inSchedule} na jornada · {history.workedDayTotals.outsideSchedule} fora da jornada
+                  </p>
+                </div>
+              </section>
+
+              <section className={ui.panel} aria-labelledby="history-title">
+                <div className={ui.panelHeader}>
+                  <h2 id="history-title" className={ui.panelTitle}>Dias do período</h2>
+                  <span className={ui.panelSubtitle}>{dayCount} {dayCount === 1 ? 'dia' : 'dias'}</span>
+                </div>
+
+                {history.days.length === 0 ? (
+                  <p className={ui.empty}>Nenhum registro encontrado no período.</p>
+                ) : (
+                  <TimeCardTable days={history.days} />
+                )}
+                <Pagination pagination={history.pagination} disabled={busy} onPageChange={(offset) => void changePage(offset)} />
+              </section>
+            </>
+          )}
+        </div>
       </main>
     </MainLayout>
   )

@@ -15,6 +15,12 @@ vi.mock('../../hooks/useDashboard', () => ({
   useDashboard: () => useDashboardMock(),
 }))
 
+const useHistoryMock = vi.fn()
+
+vi.mock('../../hooks/useHistory', () => ({
+  useHistory: () => useHistoryMock(),
+}))
+
 function renderDashboard() {
   return render(
     <MemoryRouter>
@@ -40,6 +46,7 @@ const dashboardActions = {
 
 describe('DashboardPage', () => {
   beforeEach(() => {
+    useHistoryMock.mockReturnValue({ history: null, isLoading: false, error: '' })
     useAuthMock.mockReturnValue({
       user: { name: 'Arthur' },
       logout: vi.fn(),
@@ -104,7 +111,7 @@ describe('DashboardPage', () => {
     renderDashboard()
 
     await waitFor(() => {
-      expect(screen.getByText('Saída prevista').closest('article')).toHaveTextContent('—')
+      expect(screen.getByText('Saída prevista').closest('article')).toHaveTextContent('--:--')
     })
     expect(screen.getByText('Horas hoje').closest('article')).toHaveTextContent('0h00')
     expect(screen.getByText('Saldo do dia').closest('article')).toHaveTextContent('-8h50')
@@ -121,7 +128,7 @@ describe('DashboardPage', () => {
 
     renderDashboard()
 
-    expect(screen.getByText('Carregando Dashboard...')).toBeInTheDocument()
+    expect(screen.getByText('Carregando painel...')).toBeInTheDocument()
   })
   function dashboardWith(extra: Record<string, unknown>) {
     useDashboardMock.mockReturnValue({
@@ -161,5 +168,45 @@ describe('DashboardPage', () => {
     dashboardWith({})
     renderDashboard()
     expect(screen.queryByText('Feriado de teste')).not.toBeInTheDocument()
+  })
+
+  it('titles the page with the day and replaces actions with a setup notice when there is no schedule', () => {
+    dashboardWith({ scheduleConfigured: false })
+    renderDashboard()
+    expect(screen.getByRole('heading', { level: 1, name: 'Terça, 14 de julho' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Registrar entrada' })).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Configurar jornada')
+    expect(screen.getByText('Banco de horas').closest('article')).toHaveTextContent('--:--')
+  })
+
+  it('shows the week time card from the history of the current week', async () => {
+    useDashboardMock.mockReturnValue({
+      ...dashboardActions,
+      dashboard: {
+        date: '2026-07-14', dailyWorkloadMinutes: 480, standardEntryTime: '08:00:00', standardExitTime: '17:00:00',
+        lunchEnabled: false, lunchDurationMinutes: 0, workDays: ['MONDAY'], scheduleConfigured: true,
+        nextAction: 'ENTRY', expectedExitAt: null, workedMinutesToday: 0, pausedMinutesToday: 0,
+        balanceMinutesToday: 0, hourBankMinutes: 0, workLogs: [], holiday: null,
+      },
+    })
+    useHistoryMock.mockReturnValue({
+      isLoading: false,
+      error: '',
+      history: {
+        startDate: '2026-07-13', endDate: '2026-07-19', totalWorkedMinutes: 480, totalBalanceMinutes: 0, hourBankMinutes: 0,
+        workedDayTotals: { total: 1, inSchedule: 1, outsideSchedule: 0 },
+        days: [{
+          date: '2026-07-13', firstEntryAt: '2026-07-13T11:00:00.000Z', lastExitAt: '2026-07-13T20:00:00.000Z',
+          workedMinutes: 480, pausedMinutes: 0, balanceMinutes: 0, isComplete: true, holiday: null, workedOnHoliday: false,
+          workLogs: [{ id: 'log-1', entryAt: '2026-07-13T11:00:00.000Z', exitAt: '2026-07-13T20:00:00.000Z', closeReason: 'EXIT' }],
+        }],
+      },
+    })
+
+    renderDashboard()
+
+    expect(await screen.findByRole('heading', { name: 'Cartão da semana' })).toBeInTheDocument()
+    expect(screen.getByText('08:00')).toBeInTheDocument()
+    expect(screen.getByText('17:00')).toBeInTheDocument()
   })
 })

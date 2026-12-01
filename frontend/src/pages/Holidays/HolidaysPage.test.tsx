@@ -187,6 +187,23 @@ describe('HolidaysPage', () => {
     })
   })
 
+  it('moves focus into the rule dialog, keeps Tab inside it and closes it with Escape', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('setembro de 2026')
+    const trigger = screen.getAllByRole('button', { name: 'Configurar' })[0]!
+    await user.click(trigger)
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Aplicar a')).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(within(dialog).getByRole('button', { name: 'Salvar regra' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
   it('warns that the stored hour bank is not recalculated automatically', async () => {
     const user = userEvent.setup()
     renderPage()

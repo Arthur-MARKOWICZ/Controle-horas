@@ -8,6 +8,7 @@ import * as holidayService from '../../services/holidayService'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { formatShortDate } from '../../utils/formatTime'
 import type { HolidayDay, HolidayKind, HolidayScope } from '../../types/api'
+import ui from '../../styles/ui.module.css'
 import styles from './HolidaysPage.module.css'
 
 const WEEK_DAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
@@ -160,31 +161,40 @@ function HolidaysPage() {
     } finally { setSyncing(false) }
   }
 
-  return <MainLayout><main className={styles.page}>
+  const feedback = (error || message) && (
+    <p className={error ? ui.error : ui.success} role={error ? 'alert' : 'status'}>{error || message}</p>
+  )
+
+  return <MainLayout><main className={`${ui.page} ${ui.stack}`}>
     <header className={styles.header}>
-      <h1>Feriados</h1>
-      <p>Consulte os feriados do mês e quais deles são dia de folga.</p>
+      <div>
+        <h1 className={ui.pageTitle}>Feriados</h1>
+        <p className={ui.pageSubtitle}>Consulte os feriados do mês e quais deles são dia de folga.</p>
+      </div>
+      <div className={ui.headerActions}>
+        {canManageUsers && <Link className={ui.button} to="/settings/holidays/rules">Ver regras</Link>}
+        {isAdmin && (
+          <button type="button" className={ui.button} disabled={syncing || loading} onClick={() => void resync()}>
+            {syncing ? 'Sincronizando...' : 'Ressincronizar ano'}
+          </button>
+        )}
+      </div>
     </header>
 
-    <section className={styles.card}>
-      <div className={styles.cardHeader}>
-        <div className={styles.monthNav}>
-          <button type="button" className={styles.secondaryButton} disabled={loading} onClick={() => setMonth((current) => shiftMonth(current, -1))}>Mês anterior</button>
-          <span className={styles.monthLabel}>{monthLabel(month)}</span>
-          <button type="button" className={styles.secondaryButton} disabled={loading} onClick={() => setMonth((current) => shiftMonth(current, 1))}>Próximo mês</button>
-        </div>
-        <div className={styles.headerActions}>
-          {canManageUsers && <Link className={styles.secondaryButton} to="/settings/holidays/rules">Ver regras</Link>}
-          {isAdmin && <button type="button" disabled={syncing || loading} onClick={() => void resync()}>{syncing ? 'Sincronizando...' : 'Ressincronizar ano'}</button>}
-        </div>
-      </div>
-      {(error || message) && <p className={error ? styles.error : styles.success} role={error ? 'alert' : 'status'}>{error || message}</p>}
+    {feedback}
 
-      <div className={styles.gridWrapper}>
+    <section className={ui.panel} aria-label="Calendário do mês">
+      <div className={styles.monthNav}>
+        <button type="button" className={`${ui.button} ${ui.buttonSmall}`} disabled={loading} onClick={() => setMonth((current) => shiftMonth(current, -1))}>Mês anterior</button>
+        <h2 className={`${ui.panelTitle} ${styles.monthLabel}`}>{monthLabel(month)}</h2>
+        <button type="button" className={`${ui.button} ${ui.buttonSmall}`} disabled={loading} onClick={() => setMonth((current) => shiftMonth(current, 1))}>Próximo mês</button>
+      </div>
+
+      <div className={ui.tableWrap}>
         <div className={styles.grid}>
           {WEEK_DAY_LABELS.map((label) => <div className={styles.weekDay} key={label}>{label}</div>)}
           {cells.map((date, index) => {
-            if (!date) return <div className={styles.dayEmpty} key={`empty-${index}`} />
+            if (!date) return <div key={`empty-${index}`} />
             const entries = byDate.get(date) || []
             const isDayOff = entries.some((entry) => entry.dayOff)
             const className = [styles.day, isDayOff ? styles.dayOff : entries.length ? styles.dayNote : ''].filter(Boolean).join(' ')
@@ -201,69 +211,105 @@ function HolidaysPage() {
       </div>
     </section>
 
-    <section className={styles.card}>
-      <h2>Feriados do mês</h2>
-      {loading && <p className={styles.hint}>Carregando...</p>}
-      {!loading && days.length === 0 && <p className={styles.hint}>Nenhum feriado encontrado neste mês.</p>}
-      {days.length > 0 && <ul className={styles.list}>
-        {days.map((day) => <li key={`${day.holidayId}-${day.kind}-${day.date}`}>
-          <strong>{formatShortDate(day.date)}</strong>
-          <span>{day.name}</span>
-          <span className={styles.badge}>{SCOPE_LABELS[day.scope]}{day.subdivisionCode ? ` · ${day.subdivisionCode}` : ''}</span>
-          {day.kind !== 'HOLIDAY' && (
-            <span className={styles.badge}>{KIND_LABELS[day.kind]} · feriado em {formatShortDate(day.holidayDate)}</span>
-          )}
-          <span className={styles.badge}>{day.dayOff ? 'Folga' : 'Dia normal'}</span>
-          {day.ruleId && <span className={styles.badge}>Regra da empresa</span>}
-          {canManageUsers && (
-            <button type="button" className={styles.secondaryButton} onClick={() => { setRuleError(''); setEditing(day) }}>
-              Configurar
-            </button>
-          )}
-          {isOrganizationRoot && day.source === 'MANUAL' && (
-            <button type="button" className={styles.deleteButton} disabled={creating} onClick={() => void removeHoliday(day)}>
-              Remover
-            </button>
-          )}
-        </li>)}
-      </ul>}
+    <section className={ui.panel}>
+      <div className={ui.panelHeader}><h2 className={ui.panelTitle}>Feriados do mês</h2></div>
+      {loading && <p className={ui.empty}>Carregando...</p>}
+      {!loading && days.length === 0 && <p className={ui.empty}>Nenhum feriado encontrado neste mês.</p>}
+      {days.length > 0 && <div className={ui.tableWrap}>
+        <table className={ui.table}>
+          <thead>
+            <tr>
+              <th scope="col">Data</th>
+              <th scope="col">Nome</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Carga do dia</th>
+              {(canManageUsers || isOrganizationRoot) && <th scope="col"><span className={ui.visuallyHidden}>Ações</span></th>}
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((day) => <tr key={`${day.holidayId}-${day.kind}-${day.date}`}>
+              <td className={ui.duration}>{formatShortDate(day.date)}</td>
+              <td>
+                <span className={styles.name}>{day.name}</span>
+                <span className={styles.detail}>{SCOPE_LABELS[day.scope]}{day.subdivisionCode ? ` · ${day.subdivisionCode}` : ''}</span>
+              </td>
+              <td>
+                {day.kind === 'HOLIDAY'
+                  ? KIND_LABELS[day.kind]
+                  : `${KIND_LABELS[day.kind]} · feriado em ${formatShortDate(day.holidayDate)}`}
+              </td>
+              <td>
+                <span className={day.dayOff ? undefined : ui.muted}>{day.dayOff ? 'Folga' : 'Dia normal'}</span>
+                {day.ruleId && <span className={styles.detail}>Regra da empresa</span>}
+              </td>
+              {(canManageUsers || isOrganizationRoot) && <td>
+                <div className={styles.rowActions}>
+                  {canManageUsers && (
+                    <button type="button" className={`${ui.button} ${ui.buttonSmall}`} onClick={() => { setRuleError(''); setEditing(day) }}>
+                      Configurar
+                    </button>
+                  )}
+                  {isOrganizationRoot && day.source === 'MANUAL' && (
+                    <button type="button" className={`${ui.buttonDanger} ${ui.buttonSmall}`} disabled={creating} onClick={() => void removeHoliday(day)}>
+                      Remover
+                    </button>
+                  )}
+                </div>
+              </td>}
+            </tr>)}
+          </tbody>
+        </table>
+      </div>}
+    </section>
+
+    <section className={ui.panel}>
+      <div className={ui.panelHeader}><h2 className={ui.panelTitle}>Dias de folga</h2></div>
+      {daysOff.length === 0
+        ? <p className={ui.empty}>Nenhum dia de folga por feriado neste mês.</p>
+        : <div className={ui.tableWrap}>
+          <table className={ui.table}>
+            <thead>
+              <tr><th scope="col">Data</th><th scope="col">Nome</th><th scope="col">Tipo</th></tr>
+            </thead>
+            <tbody>
+              {daysOff.map((day) => <tr key={`${day.holidayId}-${day.kind}-${day.date}`}>
+                <td className={ui.duration}>{formatShortDate(day.date)}</td>
+                <td>{day.name}</td>
+                <td>{KIND_LABELS[day.kind]}</td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div>}
     </section>
 
     {isOrganizationRoot && (
-      <section className={styles.card}>
-        <h2>Cadastrar feriado da empresa</h2>
-        <p className={styles.hint}>
-          Feriados municipais não existem na fonte pública e precisam ser cadastrados aqui.
-        </p>
+      <section className={ui.panel}>
+        <div className={ui.panelHeader}>
+          <div>
+            <h2 className={ui.panelTitle}>Cadastrar feriado da empresa</h2>
+            <p className={ui.panelSubtitle}>Feriados municipais não existem na fonte pública e precisam ser cadastrados aqui.</p>
+          </div>
+        </div>
         <form className={styles.createForm} onSubmit={(event) => void createHoliday(event)}>
-          <label htmlFor="new-holiday-date">Data
-            <input id="new-holiday-date" type="date" value={newDate} required disabled={creating} onChange={(event) => setNewDate(event.target.value)} />
-          </label>
-          <label htmlFor="new-holiday-name">Nome
-            <input id="new-holiday-name" type="text" value={newName} required maxLength={160} disabled={creating} onChange={(event) => setNewName(event.target.value)} />
-          </label>
-          <label htmlFor="new-holiday-subdivision">Estado (opcional)
-            <input id="new-holiday-subdivision" type="text" value={newSubdivision} placeholder="BR-SP" maxLength={10} disabled={creating} onChange={(event) => setNewSubdivision(event.target.value)} />
-          </label>
-          <button type="submit" disabled={creating || !newDate || !newName.trim()}>
+          <div className={ui.field}>
+            <label className={ui.label} htmlFor="new-holiday-date">Data</label>
+            <input id="new-holiday-date" className={ui.input} type="date" value={newDate} required disabled={creating} onChange={(event) => setNewDate(event.target.value)} />
+          </div>
+          <div className={ui.field}>
+            <label className={ui.label} htmlFor="new-holiday-name">Nome</label>
+            <input id="new-holiday-name" className={ui.input} type="text" value={newName} required maxLength={160} disabled={creating} onChange={(event) => setNewName(event.target.value)} />
+          </div>
+          <div className={ui.field}>
+            <label className={ui.label} htmlFor="new-holiday-subdivision">Estado (opcional)</label>
+            <input id="new-holiday-subdivision" className={ui.input} type="text" value={newSubdivision} placeholder="BR-SP" maxLength={10} disabled={creating} onChange={(event) => setNewSubdivision(event.target.value)} />
+          </div>
+          <button type="submit" className={ui.buttonPrimary} disabled={creating || !newDate || !newName.trim()}>
             {creating ? 'Salvando...' : 'Cadastrar'}
           </button>
         </form>
       </section>
     )}
 
-    <section className={styles.card}>
-      <h2>Dias de folga</h2>
-      {daysOff.length === 0
-        ? <p className={styles.hint}>Nenhum dia de folga por feriado neste mês.</p>
-        : <ul className={styles.list}>
-          {daysOff.map((day) => <li key={`${day.holidayId}-${day.kind}-${day.date}`}>
-            <strong>{formatShortDate(day.date)}</strong>
-            <span>{day.name}</span>
-            {day.kind !== 'HOLIDAY' && <span className={styles.badge}>{KIND_LABELS[day.kind]}</span>}
-          </li>)}
-        </ul>}
-    </section>
     {editing && (
       <HolidayRuleModal
         holiday={editing}
