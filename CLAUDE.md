@@ -50,6 +50,15 @@ Os testes de integração PostgreSQL do backend são pulados sem `TEST_DATABASE_
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/controle_horas_test go test ./...
 ```
 
+App Android (`android/`, Kotlin; JDK com `javac` e Android SDK 37.0, veja `ai-docs/android.md`):
+
+```bash
+cd android
+./gradlew assembleDebug lintDebug testDebugUnitTest testReleaseUnitTest   # o que o CI roda
+./gradlew testDebugUnitTest --tests '*SessionAuthenticatorTest'            # um teste isolado
+ANDROID_KEYSTORE_PATH=... ANDROID_KEYSTORE_PASSWORD=... ANDROID_KEY_ALIAS=... ANDROID_KEY_PASSWORD=... VERSION_CODE=N ./gradlew bundleRelease   # AAB assinado; keystore fora do repo
+```
+
 Stack completa local (web + API em `http://localhost:8080`, Swagger em `/swagger-ui.html`):
 
 ```bash
@@ -60,7 +69,7 @@ Antes de entregar qualquer mudança: vet/testes/build do workspace Go afetado, o
 
 ## Arquitetura
 
-Monorepo: `backend-go/` (API), `frontend/` (React SPA), `mobile/` (Expo, JavaScript) e infra (`nginx/`, `docker-compose.*.yml`, `load/`). Em produção só o Nginx expõe porta: ele serve a SPA e faz proxy de `/api/`, `/health`, `/ready`, `/actuator/health` e das rotas OpenAPI para o backend Go na rede privada do Compose.
+Monorepo: `backend-go/` (API), `frontend/` (React SPA), `mobile/` (Expo, JavaScript; em migração para `android/`, Kotlin) e infra (`nginx/`, `docker-compose.*.yml`, `load/`). Em produção só o Nginx expõe porta: ele serve a SPA e faz proxy de `/api/`, `/health`, `/ready`, `/actuator/health` e das rotas OpenAPI para o backend Go na rede privada do Compose.
 
 ### Backend
 

@@ -12,3 +12,11 @@ backup-*.enc
 load/results/
 .trae/
 plans/
+# android/
+android/.gradle/
+android/local.properties
+android/**/build/
+android/.kotlin/
+android/.idea/
+*.jks
+*.keystore
