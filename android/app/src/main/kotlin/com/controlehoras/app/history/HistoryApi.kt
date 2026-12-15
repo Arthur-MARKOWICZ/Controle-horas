@@ -23,6 +23,7 @@ data class HistoryDayDto(
     val workedMinutes: Int = 0,
     val pausedMinutes: Int = 0,
     val balanceMinutes: Int = 0,
+    val creditedMinutes: Int = 0,
     val isComplete: Boolean = true,
     val workLogs: List<WorkLogDto> = emptyList(),
     val holiday: HolidayDto? = null,

@@ -293,6 +293,27 @@ func (r *Repository) FindWorkLogsUntil(ctx context.Context, userID string, start
        ORDER BY entry_at ASC`, userID, start, end)
 }
 
+// FindApprovedCredits maps each date in [fromDate, untilDate] to the minutes approved by justifications.
+func (r *Repository) FindApprovedCredits(ctx context.Context, userID, fromDate, untilDate string) (map[string]int, error) {
+	rows, err := r.db.Query(ctx, `SELECT justification_date::TEXT, approved_minutes FROM hour_justifications
+       WHERE user_id = $1 AND status = 'APPROVED' AND justification_date BETWEEN $2::date AND $3::date`,
+		userID, fromDate, untilDate)
+	if err != nil {
+		return nil, fmt.Errorf("find approved credits: %w", err)
+	}
+	defer rows.Close()
+	credits := map[string]int{}
+	for rows.Next() {
+		var date string
+		var minutes int
+		if err := rows.Scan(&date, &minutes); err != nil {
+			return nil, fmt.Errorf("scan approved credit: %w", err)
+		}
+		credits[date] = minutes
+	}
+	return credits, rows.Err()
+}
+
 // FindClosedWorkLogs returns every closed log of userID ordered by entry.
 func (r *Repository) FindClosedWorkLogs(ctx context.Context, userID string) ([]domain.WorkLog, error) {
 	return findMany(ctx, r.db, `SELECT `+workLogColumns+` FROM work_logs

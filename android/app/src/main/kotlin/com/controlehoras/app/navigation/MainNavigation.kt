@@ -17,6 +17,7 @@ import com.controlehoras.app.adjustments.AdjustmentsScreen
 import com.controlehoras.app.core.session.SessionUser
 import com.controlehoras.app.history.HistoryScreen
 import com.controlehoras.app.imports.ImportScreen
+import com.controlehoras.app.justifications.JustificationsScreen
 import com.controlehoras.app.more.MoreScreen
 import com.controlehoras.app.outsideschedule.OutsideScheduleScreen
 import com.controlehoras.app.schedule.ScheduleScreen
@@ -65,6 +66,7 @@ fun MainNavigation(user: SessionUser, onLogout: () -> Unit) {
             composable(Routes.TODAY) { TodayScreen(contentModifier) }
             composable(Routes.HISTORY) { HistoryScreen(contentModifier) }
             composable(Routes.SCHEDULE) { ScheduleScreen(contentModifier) }
+            composable(Routes.JUSTIFICATIONS) { JustificationsScreen(user.role.canManageUsers, contentModifier) }
             composable(Routes.MORE) {
                 MoreScreen(
                     user = user,

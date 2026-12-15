@@ -84,6 +84,7 @@ function TimeCardTable({ days }: { days: HistoryDay[] }) {
                 <span className={styles.date}>{formatShortDate(day.date)}</span>
                 {day.holiday && !isDayOffWithoutLogs(day) && <HolidayMark holiday={day.holiday} />}
                 {!day.isComplete && <span className={`${ui.statusOpen} ${styles.dayNote}`}>Em andamento</span>}
+                {(day.creditedMinutes ?? 0) > 0 && <span className={`${ui.status} ${styles.dayNote}`}>Abonado {formatWorkload(day.creditedMinutes ?? 0)}</span>}
                 {day.workedOnHoliday && <span className={`${ui.status} ${styles.dayNote}`}>Trabalhou no feriado</span>}
               </th>
               {renderTimes(day)}

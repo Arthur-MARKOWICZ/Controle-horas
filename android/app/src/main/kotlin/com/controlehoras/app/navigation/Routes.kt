@@ -10,6 +10,9 @@ object Routes {
     const val SCHEDULE = "schedule"
     const val MORE = "more"
 
+    // Open to every role; the team queue inside is shown only to ADMIN/MANAGER
+    const val JUSTIFICATIONS = "justifications"
+
     // Management screens, registered per role by managementEntries()
     const val USERS = "users"
     const val IMPORTS = "imports"

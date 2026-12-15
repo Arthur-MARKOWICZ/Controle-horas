@@ -33,6 +33,7 @@ type DashboardResponse struct {
 	WorkedMinutesToday   int                 `json:"workedMinutesToday"`
 	PausedMinutesToday   int                 `json:"pausedMinutesToday"`
 	BalanceMinutesToday  int                 `json:"balanceMinutesToday"`
+	CreditedMinutesToday int                 `json:"creditedMinutesToday"`
 	HourBankMinutes      int                 `json:"hourBankMinutes"`
 	WorkLogs             []WorkLogResponse   `json:"workLogs"`
 	ScheduleConfigured   bool                `json:"scheduleConfigured"`
@@ -47,6 +48,7 @@ type HistoryDayResponse struct {
 	WorkedMinutes   int                 `json:"workedMinutes"`
 	PausedMinutes   int                 `json:"pausedMinutes"`
 	BalanceMinutes  int                 `json:"balanceMinutes"`
+	CreditedMinutes int                 `json:"creditedMinutes"`
 	IsComplete      bool                `json:"isComplete"`
 	WorkLogs        []WorkLogResponse   `json:"workLogs"`
 	Holiday         *HolidayDayResponse `json:"holiday"`

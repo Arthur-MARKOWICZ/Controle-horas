@@ -75,6 +75,19 @@ func (w *WorkTime) ExpectedExit(
 	return &result
 }
 
+// CreditedMinutes is the part of the approved justification minutes that counts on a day: never
+// more than the day deficit (workload minus worked, floored at zero), so a credit cannot create a surplus.
+func CreditedMinutes(approved, workload, worked int) int {
+	deficit := workload - worked
+	if deficit <= 0 || approved <= 0 {
+		return 0
+	}
+	if approved < deficit {
+		return approved
+	}
+	return deficit
+}
+
 // HourBank accumulates worked minus effective workload for every date from fromDate to untilDate.
 //
 //   - A date without entries counts its spillover minutes (an interval that crossed midnight); a
@@ -82,9 +95,12 @@ func (w *WorkTime) ExpectedExit(
 //   - A date whose journey is not complete (open, or last close is PAUSE/LUNCH) only counts once it
 //     is in the past (today is still running).
 //   - A complete date always counts.
+//
+// credits maps a date to the minutes approved by justifications; each counted date adds
+// CreditedMinutes of it (nil means no credits).
 func (w *WorkTime) HourBank(
 	logs []domain.WorkLog, dailyMinutes int, workDays []domain.WorkDay, fromDate, untilDate, absenceStartDate string,
-	calendar holidaycal.Calendar,
+	calendar holidaycal.Calendar, credits map[string]int,
 ) (int, error) {
 	grouped := timeutil.GroupLogsByEntryDate(logs, w.location)
 	worked := timeutil.ClosedMinutesByDate(logs, w.location)
@@ -102,16 +118,16 @@ func (w *WorkTime) HourBank(
 		switch {
 		case len(dayLogs) == 0:
 			if dayWorked > 0 {
-				total += dayWorked - workload
+				total += dayWorked - workload + CreditedMinutes(credits[date], workload, dayWorked)
 			} else if pastDay && date >= absenceStartDate && workload > 0 {
-				total -= workload
+				total += CreditedMinutes(credits[date], workload, 0) - workload
 			}
 		case !timeutil.IsDayComplete(dayLogs):
 			if pastDay {
-				total += dayWorked - workload
+				total += dayWorked - workload + CreditedMinutes(credits[date], workload, dayWorked)
 			}
 		default:
-			total += dayWorked - workload
+			total += dayWorked - workload + CreditedMinutes(credits[date], workload, dayWorked)
 		}
 	}
 	return total, nil

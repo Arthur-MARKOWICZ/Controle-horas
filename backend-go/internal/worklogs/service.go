@@ -56,6 +56,7 @@ type Store interface {
 	FindWorkLogsOverlappingRange(ctx context.Context, userID string, start, end time.Time) ([]domain.WorkLog, error)
 	FindWorkLogsUntil(ctx context.Context, userID string, start *time.Time, end time.Time) ([]domain.WorkLog, error)
 	FindFirstWorkLog(ctx context.Context, userID string) (*domain.WorkLog, error)
+	FindApprovedCredits(ctx context.Context, userID, fromDate, untilDate string) (map[string]int, error)
 	ReplaceHourBankMinutes(ctx context.Context, userID string, hourBankMinutes int) (domain.HourBankRecalculationResponse, error)
 	RecalculateWorkedDayTotals(ctx context.Context, userID string) (domain.WorkedDayTotals, error)
 }
@@ -200,10 +201,16 @@ func (s *Service) dashboardAt(ctx context.Context, user domain.User, now time.Ti
 		return domain.DashboardResponse{}, err
 	}
 	holiday := calendar.DayOn(date)
-	balanceMinutesToday, hourBankMinutes := 0, 0
+	balanceMinutesToday, hourBankMinutes, creditedMinutesToday := 0, 0, 0
 	var expectedExitAt *time.Time
 	if scheduleConfigured {
-		balanceMinutesToday = workedMinutesToday - timeutil.EffectiveWorkload(date, user.DailyWorkloadMinutes, user.WorkDays, calendar)
+		workload := timeutil.EffectiveWorkload(date, user.DailyWorkloadMinutes, user.WorkDays, calendar)
+		credits, err := s.logs.FindApprovedCredits(ctx, user.ID, date, date)
+		if err != nil {
+			return domain.DashboardResponse{}, err
+		}
+		creditedMinutesToday = CreditedMinutes(credits[date], workload, workedMinutesToday)
+		balanceMinutesToday = workedMinutesToday + creditedMinutesToday - workload
 		expectedExitAt = s.workTime.ExpectedExit(logs, date, user.DailyWorkloadMinutes, user.WorkDays,
 			user.LunchEnabled, user.LunchDurationMinutes, calendar)
 		if hourBankMinutes, err = s.calculateHourBank(ctx, user, date, end); err != nil {
@@ -220,7 +227,7 @@ func (s *Service) dashboardAt(ctx context.Context, user domain.User, now time.Ti
 		LunchEnabled: user.LunchEnabled, LunchDurationMinutes: user.LunchDurationMinutes, WorkDays: workDays,
 		NextAction: s.workTime.NextAction(logs), ExpectedExitAt: domain.ISOPtr(expectedExitAt),
 		WorkedMinutesToday: workedMinutesToday, PausedMinutesToday: timeutil.PausedMinutes(logs),
-		BalanceMinutesToday: balanceMinutesToday, HourBankMinutes: hourBankMinutes,
+		BalanceMinutesToday: balanceMinutesToday, CreditedMinutesToday: creditedMinutesToday, HourBankMinutes: hourBankMinutes,
 		WorkLogs: domain.WorkLogResponses(logs), ScheduleConfigured: scheduleConfigured,
 		Holiday: domain.HolidayResponsePtr(holiday), WorkedOnHoliday: holiday != nil && workedMinutesToday > 0,
 	}, nil
@@ -274,7 +281,11 @@ func (s *Service) calculateHourBank(ctx context.Context, user domain.User, until
 	if absenceStart != nil {
 		absenceStartDate = *absenceStart
 	}
-	return s.workTime.HourBank(allLogs, user.DailyWorkloadMinutes, user.WorkDays, *hourBankStart, untilDate, absenceStartDate, calendar)
+	credits, err := s.logs.FindApprovedCredits(ctx, user.ID, *hourBankStart, untilDate)
+	if err != nil {
+		return 0, err
+	}
+	return s.workTime.HourBank(allLogs, user.DailyWorkloadMinutes, user.WorkDays, *hourBankStart, untilDate, absenceStartDate, calendar, credits)
 }
 
 func (s *Service) dayBeforeStart(date string) (time.Time, error) {

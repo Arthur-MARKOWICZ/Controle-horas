@@ -58,6 +58,8 @@ type fakeStore struct {
 	untilErr       error
 	first          *domain.WorkLog
 	firstErr       error
+	credits        map[string]int
+	creditsErr     error
 	replaced       domain.HourBankRecalculationResponse
 	replaceErr     error
 	totals         domain.WorkedDayTotals
@@ -114,6 +116,11 @@ func (f *fakeStore) FindWorkLogsUntil(_ context.Context, userID string, start *t
 func (f *fakeStore) FindFirstWorkLog(_ context.Context, userID string) (*domain.WorkLog, error) {
 	f.record("FindFirstWorkLog", userID)
 	return f.first, f.firstErr
+}
+
+func (f *fakeStore) FindApprovedCredits(_ context.Context, userID, fromDate, untilDate string) (map[string]int, error) {
+	f.record("FindApprovedCredits", userID, fromDate, untilDate)
+	return f.credits, f.creditsErr
 }
 
 func (f *fakeStore) ReplaceHourBankMinutes(_ context.Context, userID string, minutes int) (domain.HourBankRecalculationResponse, error) {
@@ -446,6 +453,16 @@ func TestService_Dashboard(t *testing.T) {
 		if result.Date != "2026-07-14" || result.BalanceMinutesToday != 0 || result.WorkedOnHoliday ||
 			result.Holiday == nil || result.Holiday.Name != "Feriado de teste" || !result.Holiday.DayOff {
 			t.Fatalf("got %+v", result)
+		}
+	})
+	t.Run("credits the justified minutes of today in the dashboard balance", func(t *testing.T) {
+		store := &fakeStore{
+			overlapping: []domain.WorkLog{wlog("2026-07-14T11:00:00Z", "2026-07-14T15:00:00Z")}, // 240 worked of 480
+			credits:     map[string]int{"2026-07-14": 600},                                      // capped at the 240 deficit
+		}
+		result, err := newService(store, characterizationNow).Dashboard(context.Background(), characterizationUser())
+		if err != nil || result.CreditedMinutesToday != 240 || result.BalanceMinutesToday != 0 {
+			t.Fatalf("got credited %d balance %d %v", result.CreditedMinutesToday, result.BalanceMinutesToday, err)
 		}
 	})
 	t.Run("flags work on a holiday", func(t *testing.T) {

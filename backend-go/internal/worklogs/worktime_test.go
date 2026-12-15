@@ -292,7 +292,7 @@ func TestWorkTime_HourBank(t *testing.T) {
 			if calendar == nil {
 				calendar = holidaycal.Empty
 			}
-			got, err := workTime.HourBank(testCase.logs, testCase.daily, testCase.workDays, testCase.from, testCase.until, testCase.absenceStart, calendar)
+			got, err := workTime.HourBank(testCase.logs, testCase.daily, testCase.workDays, testCase.from, testCase.until, testCase.absenceStart, calendar, nil)
 			if err != nil || got != testCase.want {
 				t.Fatalf("got %d, want %d", got, testCase.want)
 			}
@@ -301,7 +301,7 @@ func TestWorkTime_HourBank(t *testing.T) {
 }
 
 func TestWorkTime_HourBankRejectsMalformedDates(t *testing.T) {
-	if _, err := workTime.HourBank(nil, 480, days(domain.Monday), "0044-03-15 BC", "2026-07-14", "2026-07-14", holidaycal.Empty); err == nil {
+	if _, err := workTime.HourBank(nil, 480, days(domain.Monday), "0044-03-15 BC", "2026-07-14", "2026-07-14", holidaycal.Empty, nil); err == nil {
 		t.Fatal("expected an error")
 	}
 }
@@ -373,6 +373,55 @@ func TestWorkTime_StartDates(t *testing.T) {
 			}
 			if got := workTime.HourBankStartDate(testCase.configured, testCase.first); text(got) != text(testCase.wantBank) {
 				t.Fatalf("hour bank: got %s, want %s", text(got), text(testCase.wantBank))
+			}
+		})
+	}
+}
+
+func TestCreditedMinutes(t *testing.T) {
+	cases := []struct {
+		name                       string
+		approved, workload, worked int
+		want                       int
+	}{
+		{"full-day absence", 480, 480, 0, 480},
+		{"partial deficit", 60, 480, 420, 60},
+		{"capped at the deficit", 120, 480, 450, 30},
+		{"no deficit", 60, 480, 480, 0},
+		{"surplus", 60, 480, 500, 0},
+		{"day outside the schedule", 60, 0, 0, 0},
+		{"nothing approved", 0, 480, 0, 0},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := worklogs.CreditedMinutes(testCase.approved, testCase.workload, testCase.worked); got != testCase.want {
+				t.Fatalf("got %d, want %d", got, testCase.want)
+			}
+		})
+	}
+}
+
+func TestWorkTime_HourBankWithCredits(t *testing.T) {
+	monday := days(domain.Monday)
+	cases := []struct {
+		name    string
+		logs    []domain.WorkLog
+		credits map[string]int
+		until   string
+		want    int
+	}{
+		{"credit neutralises a justified absence", nil, map[string]int{"2026-07-13": 530}, "2026-07-14", 0},
+		{"partial credit on an absence", nil, map[string]int{"2026-07-13": 120}, "2026-07-14", -410},
+		{"credit on a short day", []domain.WorkLog{wlog("2026-07-13T11:00:00Z", "2026-07-13T19:00:00Z")}, map[string]int{"2026-07-13": 50}, "2026-07-14", -(530 - 480 - 50)},
+		{"credit is capped when the day was later completed", []domain.WorkLog{wlog("2026-07-13T11:00:00Z", "2026-07-13T19:30:00Z")}, map[string]int{"2026-07-13": 120}, "2026-07-14", 0},
+		{"credit on today incomplete is not counted yet", []domain.WorkLog{wlog("2026-07-14T11:00:00Z", "2026-07-14T12:00:00Z", domain.ClosePause)}, map[string]int{"2026-07-13": 530, "2026-07-14": 60}, "2026-07-14", 0},
+		{"credit on another date is ignored", nil, map[string]int{"2026-07-10": 530}, "2026-07-14", -530},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			got, err := workTime.HourBank(testCase.logs, 530, monday, "2026-07-13", testCase.until, "2026-07-13", holidaycal.Empty, testCase.credits)
+			if err != nil || got != testCase.want {
+				t.Fatalf("got %d (%v), want %d", got, err, testCase.want)
 			}
 		})
 	}

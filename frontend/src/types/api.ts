@@ -13,13 +13,13 @@ export interface DashboardData {
   standardEntryTime: string | null; standardExitTime: string | null
   lunchEnabled: boolean; lunchDurationMinutes: number; workDays: WorkDay[]
   nextAction: 'ENTRY' | 'PAUSE_OR_EXIT' | 'RESUME'; expectedExitAt: string | null
-  workedMinutesToday: number; pausedMinutesToday: number; balanceMinutesToday: number
+  workedMinutesToday: number; pausedMinutesToday: number; balanceMinutesToday: number; creditedMinutesToday?: number
   hourBankMinutes: number; workLogs: WorkLog[]; scheduleConfigured: boolean
   holiday: HolidayDay | null; workedOnHoliday: boolean
 }
 export interface HistoryDay {
   date: string; firstEntryAt: string | null; lastExitAt: string | null; workedMinutes: number
-  pausedMinutes: number; balanceMinutes: number; isComplete: boolean; workLogs: WorkLog[]
+  pausedMinutes: number; balanceMinutes: number; creditedMinutes?: number; isComplete: boolean; workLogs: WorkLog[]
   holiday: HolidayDay | null; workedOnHoliday: boolean
 }
 export interface WorkedDayTotals { total: number; inSchedule: number; outsideSchedule: number }
@@ -30,6 +30,13 @@ export interface HistoryData {
   hourBankMinutes: number; workedDayTotals: WorkedDayTotals; days: HistoryDay[]; pagination?: { limit: number; offset: number; total: number }
 }
 export interface AdministrativeWorkLogPayload { entryAt: string; exitAt: string }
+export type JustificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export interface Justification {
+  id: string; userId: string; userName: string; date: string; text: string
+  requestedMinutes: number; approvedMinutes: number | null; status: JustificationStatus
+  decidedById: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string
+}
+export interface JustificationPayload { date: string; text: string; requestedMinutes: number }
 export interface HourBankRecalculation { previousHourBankMinutes: number; hourBankMinutes: number }
 export interface ManagedUser extends CurrentUser {
   managerId: string | null; managerName: string | null; createdById: string | null

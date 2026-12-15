@@ -135,7 +135,7 @@ func TestDashboardFieldNamesAndOrder(t *testing.T) {
 	body, _ := MarshalJSON(DashboardResponse{Date: "2026-07-14", WorkDays: []WorkDay{}, NextAction: NextEntry, WorkLogs: []WorkLogResponse{}})
 	want := `{"date":"2026-07-14","workStartDate":null,"dailyWorkloadMinutes":0,"standardEntryTime":null,"standardExitTime":null,` +
 		`"lunchEnabled":false,"lunchDurationMinutes":0,"workDays":[],"nextAction":"ENTRY","expectedExitAt":null,` +
-		`"workedMinutesToday":0,"pausedMinutesToday":0,"balanceMinutesToday":0,"hourBankMinutes":0,"workLogs":[],` +
+		`"workedMinutesToday":0,"pausedMinutesToday":0,"balanceMinutesToday":0,"creditedMinutesToday":0,"hourBankMinutes":0,"workLogs":[],` +
 		`"scheduleConfigured":false,"holiday":null,"workedOnHoliday":false}`
 	if string(body) != want {
 		t.Fatalf("got  %s\nwant %s", body, want)

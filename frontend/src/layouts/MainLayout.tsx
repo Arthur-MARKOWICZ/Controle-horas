@@ -24,6 +24,7 @@ function MainLayout({ children }: { children: ReactNode }) {
   const items: NavItem[] = [
     { to: '/', label: 'Painel', end: true, visible: true },
     { to: '/history', label: 'Histórico', visible: true },
+    { to: '/justifications', label: 'Justificativas', visible: true },
     { to: '/holidays', label: 'Feriados', visible: true },
     { to: '/settings/work-logs', label: 'Ajustes de ponto', visible: canManageUsers },
     { to: '/import', label: 'Importação', visible: isAdmin },

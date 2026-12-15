@@ -90,7 +90,7 @@ func TestHTTP_RegisterCookieClockInAndDashboard(t *testing.T) {
 		want := []string{
 			"date", "workStartDate", "dailyWorkloadMinutes", "standardEntryTime", "standardExitTime",
 			"lunchEnabled", "lunchDurationMinutes", "workDays", "nextAction", "expectedExitAt",
-			"workedMinutesToday", "pausedMinutesToday", "balanceMinutesToday", "hourBankMinutes",
+			"workedMinutesToday", "pausedMinutesToday", "balanceMinutesToday", "creditedMinutesToday", "hourBankMinutes",
 			"workLogs", "scheduleConfigured", "holiday", "workedOnHoliday",
 		}
 		if !equalStrings(keys, want) {
