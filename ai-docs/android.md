@@ -87,3 +87,7 @@ Access token só em memória; refresh token e usuário cifrados em DataStore. `S
 ## Gestão (resumo)
 
 Acesso por papel em `navigation/ManagementEntries.kt`, alinhado ao que a API permite (a API continua sendo a autoridade; 403 é definitivo e a mensagem é exibida): Usuários e Dias fora da jornada para ADMIN e MANAGER; Importação (inclui modelos) e Ajustes de ponto para ADMIN. Dentro de Usuários, papel, responsável, desativar e reativar são só de ADMIN; MANAGER cria apenas colaboradores. Diferença para o Expo: lá "Dias fora da jornada" aparecia só para ADMIN, embora a API aceite MANAGER. Importação usa `ActivityResultContracts.OpenDocument` (lê no máximo 2 MB + 1 byte, a API recusa o excedente), multipart com um arquivo; modelos e exportações são salvos em `cache/exports/` e compartilhados pelo `FileProvider` (`core/share/ShareFile.kt`). O seletor de arquivos e o chooser de compartilhamento só se provam em aparelho.
+
+## Justificativas (resumo)
+
+Tela `justifications/` aberta pelo botão "Justificativas" em Mais, para todos os papéis (`Routes.JUSTIFICATIONS`, fora de `managementEntries`). O funcionário envia data, minutos e motivo e acompanha as próprias; ADMIN e MANAGER veem também a fila da equipe e aprovam ajustando os minutos ou rejeitam. A regra (déficit do dia, visibilidade, auto-aprovação do ADMIN raiz) e o cálculo do abono ficam na API; o app só envia e exibe, e o histórico mostra `creditedMinutes` como "Abonado".

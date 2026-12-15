@@ -17,6 +17,7 @@ import (
 	"controle-horas/backend-go/internal/files"
 	"controle-horas/backend-go/internal/history"
 	"controle-horas/backend-go/internal/holidays"
+	"controle-horas/backend-go/internal/justifications"
 	"controle-horas/backend-go/internal/mail"
 	"controle-horas/backend-go/internal/timeutil"
 	"controle-horas/backend-go/internal/users"
@@ -62,6 +63,7 @@ type Server struct {
 	users          *users.Service
 	workLogs       *worklogs.Service
 	history        *history.Service
+	justifications *justifications.Service
 	files          *files.Service
 	holidays       *holidays.Service
 	logger         *slog.Logger
@@ -118,6 +120,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, options Options) (*Server, error
 	workTime := worklogs.NewWorkTime(timeutil.SaoPaulo)
 	workLogService := worklogs.NewService(workLogRepo, workTime, clk, holidayService)
 	historyService := history.NewService(workLogRepo, workTime, clk, holidayService)
+	justificationService := justifications.NewService(justifications.NewRepository(pool), userService, workLogRepo, workTime, holidayService, clk)
 	fileService := files.NewService(userRepo, userService, workLogRepo, historyService, workTime.Location())
 
 	now := func() time.Time { return clk.Now() }
@@ -128,6 +131,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, options Options) (*Server, error
 		users:          userService,
 		workLogs:       workLogService,
 		history:        historyService,
+		justifications: justificationService,
 		files:          fileService,
 		holidays:       holidayService,
 		logger:         logger,
@@ -153,6 +157,7 @@ func (s *Server) mux() http.Handler {
 	s.registerUsers(mux)
 	s.registerWorkLogs(mux)
 	s.registerHistory(mux)
+	s.registerJustifications(mux)
 	s.registerHolidays(mux)
 	s.registerFiles(mux)
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

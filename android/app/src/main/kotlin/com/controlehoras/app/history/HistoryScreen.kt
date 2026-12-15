@@ -125,6 +125,7 @@ private fun DayCard(day: HistoryDayDto) {
                 Text(formatDate(day.date), style = MaterialTheme.typography.titleSmall)
                 if (day.holiday != null && !dayOff) Text(holidayLabel(day.holiday), style = MaterialTheme.typography.bodySmall)
                 if (!day.isComplete) Text("Em andamento", style = MaterialTheme.typography.bodySmall)
+                if (day.creditedMinutes > 0) Text("Abonado ${formatWorkload(day.creditedMinutes)}", style = MaterialTheme.typography.bodySmall)
                 if (day.workedOnHoliday) Text("Trabalhou no feriado", style = MaterialTheme.typography.bodySmall)
                 when {
                     day.workLogs.isNotEmpty() -> day.workLogs.forEach {

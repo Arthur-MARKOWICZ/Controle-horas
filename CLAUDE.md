@@ -109,6 +109,7 @@ Saldo, jornada, banco de horas e saída prevista são calculados **pela API**; w
 - O último fechamento define `nextAction`: `ENTRY`, `PAUSE_OR_EXIT` ou `RESUME`.
 - Datas civis em `YYYY-MM-DD`; instantes em ISO-8601 com timezone explícito.
 - Índice único garante um único ponto aberto por usuário; a violação vira HTTP 409.
+- Justificativa: o funcionário pede minutos de abono por data; o gestor (equipe direta) ou ADMIN (árvore) aprova ajustando o valor ou rejeita. O abono é crédito do dia limitado ao déficit real e entra no saldo, no histórico e no banco de horas; só uma justificativa ativa por usuário e data, e o ADMIN raiz é auto-aprovado.
 - Upload: um arquivo, até 2 MB e 5.000 linhas, com savepoint por linha.
 - Usuário não é apagado, é **desativado** (`users.deactivated_at`): só ADMIN, dentro da própria árvore de criação, nunca a si mesmo e só depois de reatribuir a equipe direta. Conta desativada não autentica por nenhum caminho e o histórico de ponto é preservado; pode ser reativada.
 

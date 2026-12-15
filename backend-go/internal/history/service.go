@@ -36,6 +36,7 @@ var datePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 type Store interface {
 	FindWorkLogsOverlappingRange(ctx context.Context, userID string, start, end time.Time) ([]domain.WorkLog, error)
 	FindFirstWorkLog(ctx context.Context, userID string) (*domain.WorkLog, error)
+	FindApprovedCredits(ctx context.Context, userID, fromDate, untilDate string) (map[string]int, error)
 	FindWorkLogsUntil(ctx context.Context, userID string, start *time.Time, end time.Time) ([]domain.WorkLog, error)
 	FindClosedWorkLogs(ctx context.Context, userID string) ([]domain.WorkLog, error)
 	FindWorkScheduleVersions(ctx context.Context, userID string) ([]worklogs.WorkScheduleVersion, error)
@@ -102,7 +103,11 @@ func (s *Service) Get(ctx context.Context, user domain.User, startDate, endDate 
 	if err != nil {
 		return domain.HistoryResponse{}, err
 	}
-	days, err := s.buildDays(user, startDate, endDate, today, absenceStart, periodLogs, now, calendar)
+	credits, err := s.logs.FindApprovedCredits(ctx, user.ID, calendarStart, calendarEnd)
+	if err != nil {
+		return domain.HistoryResponse{}, err
+	}
+	days, err := s.buildDays(user, startDate, endDate, today, absenceStart, periodLogs, now, calendar, credits)
 	if err != nil {
 		return domain.HistoryResponse{}, err
 	}
@@ -129,7 +134,7 @@ func (s *Service) Get(ctx context.Context, user domain.User, startDate, endDate 
 		if absenceStart != nil {
 			absenceStartDate = *absenceStart
 		}
-		hourBankMinutes, err = s.workTime.HourBank(allLogs, user.DailyWorkloadMinutes, user.WorkDays, *hourBankStart, today, absenceStartDate, calendar)
+		hourBankMinutes, err = s.workTime.HourBank(allLogs, user.DailyWorkloadMinutes, user.WorkDays, *hourBankStart, today, absenceStartDate, calendar, credits)
 		if err != nil {
 			return domain.HistoryResponse{}, err
 		}
@@ -203,7 +208,7 @@ func workDaysAt(versions []worklogs.WorkScheduleVersion, date string) []domain.W
 
 func (s *Service) buildDays(
 	user domain.User, startDate, endDate, today string, resolvedStart *string, logs []domain.WorkLog, now time.Time,
-	calendar holidaycal.Calendar,
+	calendar holidaycal.Calendar, credits map[string]int,
 ) ([]domain.HistoryDayResponse, error) {
 	byEntry := timeutil.GroupLogsByEntryDate(logs, s.location)
 	workedByDate := timeutil.MinutesByDateIncludingOpen(logs, s.location, now)
@@ -238,9 +243,10 @@ func (s *Service) buildDays(
 			continue
 		}
 		holidayEntry := domain.HolidayResponsePtr(holiday)
+		credited := worklogs.CreditedMinutes(credits[date], workload, workedMinutes)
 		if !hasActivity {
 			result = append(result, domain.HistoryDayResponse{
-				Date: date, WorkedMinutes: 0, PausedMinutes: 0, BalanceMinutes: -workload, IsComplete: true,
+				Date: date, WorkedMinutes: 0, PausedMinutes: 0, BalanceMinutes: credited - workload, CreditedMinutes: credited, IsComplete: true,
 				WorkLogs: []domain.WorkLogResponse{}, Holiday: holidayEntry, WorkedOnHoliday: false,
 			})
 			continue
@@ -261,7 +267,7 @@ func (s *Service) buildDays(
 		result = append(result, domain.HistoryDayResponse{
 			Date: date, FirstEntryAt: domain.ISOPtr(firstEntryAt), LastExitAt: domain.ISOPtr(lastExitAt),
 			WorkedMinutes: workedMinutes, PausedMinutes: timeutil.PausedMinutes(activityLogs),
-			BalanceMinutes: workedMinutes - workload, IsComplete: isComplete,
+			BalanceMinutes: workedMinutes + credited - workload, CreditedMinutes: credited, IsComplete: isComplete,
 			WorkLogs: domain.WorkLogResponses(activityLogs), Holiday: holidayEntry,
 			WorkedOnHoliday: holiday != nil && workedMinutes > 0,
 		})

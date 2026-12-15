@@ -242,3 +242,12 @@ func httptestDo(t *testing.T, handler http.Handler, request *http.Request) *http
 	handler.ServeHTTP(recorder, request)
 	return recorder
 }
+
+func jsonArray(t *testing.T, raw json.RawMessage) []any {
+	t.Helper()
+	var items []any
+	if err := json.Unmarshal(raw, &items); err != nil {
+		t.Fatal(err)
+	}
+	return items
+}

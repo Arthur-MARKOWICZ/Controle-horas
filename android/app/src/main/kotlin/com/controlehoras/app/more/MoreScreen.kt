@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.controlehoras.app.core.session.SessionUser
+import com.controlehoras.app.navigation.Routes
 import com.controlehoras.app.navigation.managementEntries
 
 /** Management entries come from [managementEntries]: each role sees only what the API lets it do. */
@@ -29,6 +30,7 @@ fun MoreScreen(
     ) {
         Text(user.name)
         Text(user.email)
+        OutlinedButton(onClick = { onNavigate(Routes.JUSTIFICATIONS) }, modifier = Modifier.fillMaxWidth().testTag("more-${Routes.JUSTIFICATIONS}")) { Text("Justificativas") }
         managementEntries(user.role).forEach { (label, route) ->
             OutlinedButton(onClick = { onNavigate(route) }, modifier = Modifier.fillMaxWidth().testTag("more-$route")) { Text(label) }
         }

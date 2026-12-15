@@ -6,12 +6,12 @@ import (
 	"testing/fstest"
 )
 
-func TestEmbeddedMigrationsAreV1ToV19InOrder(t *testing.T) {
+func TestEmbeddedMigrationsAreV1ToV20InOrder(t *testing.T) {
 	migrations, err := EmbeddedMigrations()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(migrations) != 19 {
+	if len(migrations) != 20 {
 		t.Fatalf("got %d migrations", len(migrations))
 	}
 	for index, migration := range migrations {
@@ -19,7 +19,7 @@ func TestEmbeddedMigrationsAreV1ToV19InOrder(t *testing.T) {
 			t.Fatalf("migration %d has version %d", index, migration.Version)
 		}
 	}
-	first, last := migrations[0], migrations[18]
+	first, last := migrations[0], migrations[19]
 	if first.Description != "create users table" || first.Filename != "V1__create_users_table.sql" {
 		t.Fatalf("unexpected first migration %+v", first)
 	}
@@ -27,7 +27,7 @@ func TestEmbeddedMigrationsAreV1ToV19InOrder(t *testing.T) {
 	if first.Checksum != "867042e6222db642be0c249061befffba8fe2017910f0a374016a698354cd0a2" {
 		t.Fatalf("V1 checksum = %s", first.Checksum)
 	}
-	if last.Checksum != "bfe95a0a85b767daca18c3f3b267dd31edb99b25dc8adb452212864befde0bdd" || last.Description != "add user deactivation" {
+	if last.Checksum != "2053187ee78dacf805c924cbbd7f3f8fa7adc23f7bf36925f1c7bf0f256418bb" || last.Description != "add hour justifications" {
 		t.Fatalf("unexpected last migration %+v", last)
 	}
 }

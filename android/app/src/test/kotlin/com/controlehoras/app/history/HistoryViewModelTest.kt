@@ -184,4 +184,13 @@ class HistoryViewModelTest {
         assertEquals("Export unavailable", vm.await { it.error != null && !it.exporting }.error)
         assertNull(vm.state.value.pendingShare)
     }
+
+    @Test
+    fun `a justified day exposes the credited minutes sent by the API`() {
+        val day = com.controlehoras.app.core.network.ApiJson.decodeFromString<HistoryDayDto>(
+            """{"date":"2026-07-13","balanceMinutes":0,"creditedMinutes":480,"workLogs":[]}""",
+        )
+        assertEquals(480, day.creditedMinutes)
+        assertEquals(0, com.controlehoras.app.core.network.ApiJson.decodeFromString<HistoryDayDto>("""{"date":"2026-07-13"}""").creditedMinutes)
+    }
 }

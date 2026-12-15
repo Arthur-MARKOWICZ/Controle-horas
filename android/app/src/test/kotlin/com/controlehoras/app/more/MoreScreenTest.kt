@@ -38,6 +38,13 @@ class MoreScreenTest {
     }
 
     @Test
+    fun `even a regular user can open the justifications`() {
+        show(UserRole.USER)
+        compose.onNodeWithTag("more-${Routes.JUSTIFICATIONS}").performClick()
+        assertEquals(listOf(Routes.JUSTIFICATIONS), opened)
+    }
+
+    @Test
     fun `regular user sees no management entries`() {
         show(UserRole.USER)
         Routes.run { listOf(USERS, IMPORTS, ADJUSTMENTS, OUTSIDE_SCHEDULE) }.forEach {

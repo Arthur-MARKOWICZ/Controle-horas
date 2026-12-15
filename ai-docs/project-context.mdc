@@ -7,7 +7,7 @@ O Controle de Horas registra entrada, pausa, almoço, retomada e saída; calcula
 - Backend: Go 1.22 (`net/http`, `pgx`) e JWT access/refresh.
 - Web: React/TypeScript, Vite, React Router e React Hook Form.
 - Mobile: React Native/Expo em JavaScript.
-- Banco: PostgreSQL 16 e migrations SQL V1–V19.
+- Banco: PostgreSQL 16 e migrations SQL V1–V20.
 - Produção: Nginx, backend Go e PostgreSQL em Docker Compose.
 
 ## Regras essenciais
@@ -19,4 +19,6 @@ O Controle de Horas registra entrada, pausa, almoço, retomada e saída; calcula
 - Sessão aberta conta até o instante atual.
 - Intervalos que cruzam meia-noite são particionados em `America/Sao_Paulo`.
 - O último fechamento define `ENTRY`, `PAUSE_OR_EXIT` ou `RESUME`.
+- Justificativa de horas: o funcionário pede minutos de abono para uma data (`POST /api/users/me/justifications`); MANAGER (equipe direta) ou ADMIN (árvore) aprova ajustando os minutos (`POST /api/justifications/{id}/approve`) ou rejeita (`.../reject`); a fila é `GET /api/justifications/pending`. Só uma justificativa ativa (`PENDING`/`APPROVED`) por usuário e data; rejeitadas ficam no histórico e permitem reenvio. Ninguém decide a própria, exceto o ADMIN raiz, aprovado automaticamente.
+- Abono: minutos aprovados entram como crédito do dia, limitado ao déficit real (`max(0, carga efetiva − trabalhado)`), no saldo diário, no histórico (`creditedMinutes`) e no banco de horas.
 - Valores oficiais vêm sempre da API; clientes só formatam ou mostram previews.

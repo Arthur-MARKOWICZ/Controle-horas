@@ -74,7 +74,7 @@ func TestMigrateFreshDatabaseIsIdempotent(t *testing.T) {
 	if err := database.Migrate(ctx, pool, &output); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(output.String(), "Applied V1__create_users_table.sql\n") || strings.Count(output.String(), "Applied ") != 19 {
+	if !strings.HasPrefix(output.String(), "Applied V1__create_users_table.sql\n") || strings.Count(output.String(), "Applied ") != 20 {
 		t.Fatalf("unexpected output %q", output.String())
 	}
 	output.Reset()
@@ -86,7 +86,7 @@ func TestMigrateFreshDatabaseIsIdempotent(t *testing.T) {
 	}
 
 	rows := history(t, pool)
-	if len(rows) != 19 {
+	if len(rows) != 20 {
 		t.Fatalf("history = %v", rows)
 	}
 	for index, row := range rows {
@@ -109,7 +109,7 @@ func TestMigrateFreshDatabaseIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"app_schema_migrations", "auth_refresh_tokens", "holiday_rules", "holiday_year_syncs", "holidays",
+		"app_schema_migrations", "auth_refresh_tokens", "holiday_rules", "holiday_year_syncs", "holidays", "hour_justifications",
 		"mobile_biometric_credentials", "password_reset_tokens", "user_work_schedule_versions", "users", "work_logs",
 	}
 	if !reflect.DeepEqual(tables, want) {
@@ -145,7 +145,7 @@ func TestMigrateRunsConcurrentlyUnderTheAdvisoryLock(t *testing.T) {
 	if err := errors.Join(errs...); err != nil {
 		t.Fatal(err)
 	}
-	if rows := history(t, pool); len(rows) != 19 {
+	if rows := history(t, pool); len(rows) != 20 {
 		t.Fatalf("history = %v", rows)
 	}
 }
@@ -157,7 +157,7 @@ func TestMigrateContinuesADatabaseMigratedByTypeScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := database.MigrateWith(ctx, pool, migrations[:18], nil); err != nil {
+	if err := database.MigrateWith(ctx, pool, migrations[:19], nil); err != nil {
 		t.Fatal(err)
 	}
 	exec(t, pool, "UPDATE app_schema_migrations SET source = 'typescript'")
@@ -165,11 +165,11 @@ func TestMigrateContinuesADatabaseMigratedByTypeScript(t *testing.T) {
 	if err := database.Migrate(ctx, pool, &output); err != nil {
 		t.Fatal(err)
 	}
-	if output.String() != "Applied V19__add_user_deactivation.sql\n" {
+	if output.String() != "Applied V20__add_hour_justifications.sql\n" {
 		t.Fatalf("output = %q", output.String())
 	}
 	rows := history(t, pool)
-	if rows[0].Source != "typescript" || rows[18] != (historyRow{Version: 19, Source: database.MigrationSource}) {
+	if rows[0].Source != "typescript" || rows[19] != (historyRow{Version: 20, Source: database.MigrationSource}) {
 		t.Fatalf("history = %v", rows)
 	}
 }
@@ -231,7 +231,7 @@ func TestMigrateAdoptsSuccessfulFlywayHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{
-		"DROP TABLE holiday_rules", "DROP TABLE holiday_year_syncs", "DROP TABLE holidays",
+		"DROP TABLE hour_justifications", "DROP TABLE holiday_rules", "DROP TABLE holiday_year_syncs", "DROP TABLE holidays",
 		"DROP TABLE mobile_biometric_credentials", "DROP TABLE auth_refresh_tokens", "DROP TABLE password_reset_tokens",
 		"ALTER TABLE users DROP COLUMN hour_bank_minutes", "ALTER TABLE users DROP COLUMN deactivated_at",
 		"DROP TABLE user_work_schedule_versions",
@@ -247,7 +247,7 @@ func TestMigrateAdoptsSuccessfulFlywayHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := history(t, pool)
-	if len(rows) != 19 {
+	if len(rows) != 20 {
 		t.Fatalf("history = %v", rows)
 	}
 	for _, row := range rows[:11] {
@@ -255,8 +255,8 @@ func TestMigrateAdoptsSuccessfulFlywayHistory(t *testing.T) {
 			t.Fatalf("adopted row %+v", row)
 		}
 	}
-	if rows[18] != (historyRow{Version: 19, Source: database.MigrationSource}) {
-		t.Fatalf("last row %+v", rows[18])
+	if rows[19] != (historyRow{Version: 20, Source: database.MigrationSource}) {
+		t.Fatalf("last row %+v", rows[19])
 	}
 }
 
@@ -354,5 +354,45 @@ func TestWithTx(t *testing.T) {
 	}()
 	if count() != 2 {
 		t.Fatal("panic must roll back")
+	}
+}
+
+func TestHourJustificationsAllowOneActiveRequestPerUserAndDate(t *testing.T) {
+	pool := freshDatabase(t, "justifications")
+	ctx := context.Background()
+	if err := database.Migrate(ctx, pool, nil); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, pool, `INSERT INTO users(id, name, email, password_hash) VALUES
+		('00000000-0000-0000-0000-000000000001', 'Ana', 'ana@example.com', 'hash')`)
+	insert := func(id, status string) error {
+		decided := "NULL"
+		approved := "NULL"
+		if status != "PENDING" {
+			decided = "NOW()"
+		}
+		if status == "APPROVED" {
+			approved = "30"
+		}
+		by := "NULL"
+		if status == "APPROVED" {
+			by = "'00000000-0000-0000-0000-000000000001'"
+		}
+		_, err := pool.Exec(ctx, `INSERT INTO hour_justifications
+			(id, user_id, justification_date, text, requested_minutes, approved_minutes, status, decided_by_id, decided_at)
+			VALUES ($1, '00000000-0000-0000-0000-000000000001', '2026-07-14', 'consulta', 30, `+approved+`, $2, `+by+`, `+decided+`)`, id, status)
+		return err
+	}
+	if err := insert("10000000-0000-0000-0000-000000000001", "REJECTED"); err != nil {
+		t.Fatalf("rejected: %v", err)
+	}
+	if err := insert("10000000-0000-0000-0000-000000000002", "PENDING"); err != nil {
+		t.Fatalf("pending after rejected: %v", err)
+	}
+	if err := insert("10000000-0000-0000-0000-000000000003", "APPROVED"); err == nil {
+		t.Fatal("second active justification for the same date must violate the unique index")
+	}
+	if err := insert("10000000-0000-0000-0000-000000000004", "REJECTED"); err != nil {
+		t.Fatalf("a second rejected one must be allowed: %v", err)
 	}
 }

@@ -68,6 +68,7 @@ type fakeStore struct {
 	until        []domain.WorkLog
 	closed       []domain.WorkLog
 	versions     []worklogs.WorkScheduleVersion
+	credits      map[string]int
 	err          error
 	untilCalls   [][2]*time.Time
 	overlapCalls int
@@ -80,6 +81,10 @@ func (f *fakeStore) FindWorkLogsOverlappingRange(_ context.Context, _ string, _,
 
 func (f *fakeStore) FindFirstWorkLog(context.Context, string) (*domain.WorkLog, error) {
 	return f.first, f.err
+}
+
+func (f *fakeStore) FindApprovedCredits(_ context.Context, _, _, _ string) (map[string]int, error) {
+	return f.credits, nil
 }
 
 func (f *fakeStore) FindWorkLogsUntil(_ context.Context, _ string, start *time.Time, end time.Time) ([]domain.WorkLog, error) {
@@ -574,4 +579,37 @@ func TestOutsideScheduleDays(t *testing.T) {
 			t.Fatalf("got %v", err)
 		}
 	})
+}
+
+func TestGet_CreditedMinutes(t *testing.T) {
+	ctx := context.Background()
+	store := &fakeStore{credits: map[string]int{"2026-07-13": 480}}
+	result, err := service(store, now).Get(ctx, user(startingAt("2026-07-13")), "2026-07-13", "2026-07-13", 90, 0)
+	if err != nil || len(result.Days) != 1 {
+		t.Fatalf("got %+v %v", result, err)
+	}
+	day := result.Days[0]
+	if day.BalanceMinutes != 0 || day.CreditedMinutes != 480 || result.TotalBalanceMinutes != 0 {
+		t.Fatalf("justified absence must have zero balance, got %+v", day)
+	}
+	// The accumulated hour bank agrees with the day-by-day total for the same dates.
+	if result.HourBankMinutes != result.TotalBalanceMinutes {
+		t.Fatalf("hour bank %d disagrees with period balance %d", result.HourBankMinutes, result.TotalBalanceMinutes)
+	}
+}
+
+func TestGet_CreditIsCappedAtTheDayDeficit(t *testing.T) {
+	store := &fakeStore{
+		credits:     map[string]int{"2026-07-13": 300},
+		overlapping: []domain.WorkLog{workLog("2026-07-13T11:00:00Z", "2026-07-13T19:00:00Z")},
+	}
+	store.until = store.overlapping
+	store.first = &store.overlapping[0]
+	result, err := service(store, now).Get(context.Background(), user(startingAt("2026-07-13")), "2026-07-13", "2026-07-13", 90, 0)
+	if err != nil || len(result.Days) != 1 {
+		t.Fatalf("got %+v %v", result, err)
+	}
+	if day := result.Days[0]; day.CreditedMinutes != 0 || day.BalanceMinutes != 0 {
+		t.Fatalf("a full day has no deficit to credit, got %+v", day)
+	}
 }
