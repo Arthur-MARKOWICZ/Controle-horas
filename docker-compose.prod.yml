@@ -28,6 +28,7 @@ services:
 
   backend:
     image: ${BACKEND_IMAGE:?BACKEND_IMAGE is required}
+    networks: [default, monitoring]
     restart: unless-stopped
     mem_limit: ${BACKEND_MEMORY_LIMIT:-256m}
     environment:
@@ -73,3 +74,7 @@ services:
 
 volumes:
   controle_horas_postgres_data:
+
+networks:
+  monitoring:
+    external: true # sondada pelo blackbox em vps-infra
