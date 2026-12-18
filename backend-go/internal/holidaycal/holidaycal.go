@@ -116,3 +116,38 @@ func (noHolidays) CalendarFor(context.Context, domain.User, string, string) (Cal
 // NoHolidays is the default Source wherever a holiday calendar is not wired in, so behaviour matches
 // the system as it was before holidays existed (NO_HOLIDAY_CALENDAR).
 var NoHolidays Source = noHolidays{}
+
+type merged []Source
+
+// Merge combines several sources into one calendar. A date that is a day off in any source stays a
+// day off; when both a day off and a working day land on a date the day off wins, and between two
+// of the same kind the earlier source wins (so a holiday keeps its label over a vacation).
+func Merge(sources ...Source) Source { return merged(sources) }
+
+func (m merged) CalendarFor(ctx context.Context, user domain.User, startDate, endDate string) (Calendar, error) {
+	byDate := map[string]Day{}
+	for _, source := range m {
+		calendar, err := source.CalendarFor(ctx, user, startDate, endDate)
+		if err != nil {
+			return nil, err
+		}
+		for _, day := range calendar.Days() {
+			if existing, ok := byDate[day.Date]; !ok || (day.DayOff && !existing.DayOff) {
+				byDate[day.Date] = day
+			}
+		}
+	}
+	return mappedCalendar{byDate: byDate}, nil
+}
+
+// FromDays builds a calendar from days already resolved by a source that is not the holiday
+// catalogue (vacations). A date listed twice keeps the day off.
+func FromDays(days []Day) Calendar {
+	byDate := make(map[string]Day, len(days))
+	for _, day := range days {
+		if existing, ok := byDate[day.Date]; !ok || (day.DayOff && !existing.DayOff) {
+			byDate[day.Date] = day
+		}
+	}
+	return mappedCalendar{byDate: byDate}
+}

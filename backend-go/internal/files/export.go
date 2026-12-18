@@ -285,6 +285,8 @@ func holidayNote(holiday *domain.HolidayDayResponse) string {
 	}
 	label := "Feriado trabalhado normalmente"
 	switch {
+	case holiday.Kind == domain.KindVacation:
+		return "Ferias"
 	case holiday.Kind == domain.KindBridge:
 		label = "Emenda"
 	case holiday.Kind == domain.KindObserved:

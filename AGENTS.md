@@ -16,3 +16,5 @@ Regras gerais:
 - React
 - PostgreSQL 16
 - JWT access/refresh com rotação
+
+OpenSpec (spec-driven): skills `openspec-*` em `.cursor/skills/`, `.claude/skills/` e `.agents/skills/` — propor/aplicar/verificar/arquivar mudanças; artefatos em `openspec/` (CLI: `openspec`). Artefatos em português.

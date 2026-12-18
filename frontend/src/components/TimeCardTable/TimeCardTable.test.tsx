@@ -18,4 +18,14 @@ describe('TimeCardTable', () => {
     render(<TimeCardTable days={[{ ...absence, creditedMinutes: 0, balanceMinutes: -480 }]} />)
     expect(screen.queryByText(/Abonado/)).not.toBeInTheDocument()
   })
+
+  it('labels a vacation day without logs as vacation, not as an absence', () => {
+    const vacation = {
+      holidayId: 'v1', date: '2026-07-13', holidayDate: '2026-07-13', name: 'Férias', scope: 'COMPANY' as const,
+      source: 'VACATION' as const, subdivisionCode: null, dayOff: true, kind: 'VACATION' as const, ruleId: null,
+      ruleObservedDate: null, ruleBridgeDate: null,
+    }
+    render(<TimeCardTable days={[{ ...absence, creditedMinutes: 0, holiday: vacation }]} />)
+    expect(screen.getByText('Férias')).toBeInTheDocument()
+  })
 })

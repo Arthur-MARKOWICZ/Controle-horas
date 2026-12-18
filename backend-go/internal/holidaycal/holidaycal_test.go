@@ -183,3 +183,65 @@ func TestDayOnReturnsACopy(t *testing.T) {
 		t.Fatal("mutating the returned day must not change the calendar")
 	}
 }
+
+type staticSource struct{ calendar Calendar }
+
+func (s staticSource) CalendarFor(context.Context, domain.User, string, string) (Calendar, error) {
+	return s.calendar, nil
+}
+
+func vacationDay(date string, dayOff bool) Day {
+	return Day{
+		Date: date, DayOff: dayOff, Kind: domain.KindVacation,
+		Holiday: domain.Holiday{ID: "vacation-1", Date: date, Name: "Férias", Source: domain.SourceVacation},
+	}
+}
+
+func calendarOf(days ...Day) Calendar { return mappedCalendar{byDate: dayMap(days)} }
+
+func dayMap(days []Day) map[string]Day {
+	result := map[string]Day{}
+	for _, day := range days {
+		result[day.Date] = day
+	}
+	return result
+}
+
+func mergeOf(t *testing.T, sources ...Source) Calendar {
+	t.Helper()
+	calendar, err := Merge(sources...).CalendarFor(context.Background(), domain.User{}, "2026-01-01", "2026-12-31")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return calendar
+}
+
+func TestMergeKeepsTheHolidayLabelWhenBothAreDaysOff(t *testing.T) {
+	holidays := Build([]Entry{entry()}) // 2026-09-07 day off
+	calendar := mergeOf(t, staticSource{holidays}, staticSource{calendarOf(vacationDay("2026-09-07", true), vacationDay("2026-09-08", true))})
+	if !calendar.IsDayOff("2026-09-07") || calendar.DayOn("2026-09-07").Kind != domain.KindHoliday {
+		t.Fatalf("holiday must keep its label: %+v", calendar.DayOn("2026-09-07"))
+	}
+	if !calendar.IsDayOff("2026-09-08") || calendar.DayOn("2026-09-08").Kind != domain.KindVacation {
+		t.Fatalf("vacation day: %+v", calendar.DayOn("2026-09-08"))
+	}
+}
+
+func TestMergeLetsAVacationOverAMovedHolidayBeADayOff(t *testing.T) {
+	// The holiday was moved: 09-07 is a working day labelled with the holiday, 09-08 the observed day off.
+	moved := Build([]Entry{entry(func(e *Entry) { e.ObservedDate = pointer("2026-09-08") })})
+	calendar := mergeOf(t, staticSource{moved}, staticSource{calendarOf(vacationDay("2026-09-07", true))})
+	if !calendar.IsDayOff("2026-09-07") || calendar.DayOn("2026-09-07").Kind != domain.KindVacation {
+		t.Fatalf("a vacation must win over a working-day holiday label: %+v", calendar.DayOn("2026-09-07"))
+	}
+	if !calendar.IsDayOff("2026-09-08") {
+		t.Fatal("the observed day off must remain")
+	}
+}
+
+func TestMergeWithNoVacationsEqualsTheHolidays(t *testing.T) {
+	calendar := mergeOf(t, staticSource{Build([]Entry{entry()})}, staticSource{Empty})
+	if got := dates(calendar); !reflect.DeepEqual(got, []string{"2026-09-07"}) {
+		t.Fatalf("dates = %v", got)
+	}
+}

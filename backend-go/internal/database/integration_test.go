@@ -74,7 +74,7 @@ func TestMigrateFreshDatabaseIsIdempotent(t *testing.T) {
 	if err := database.Migrate(ctx, pool, &output); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(output.String(), "Applied V1__create_users_table.sql\n") || strings.Count(output.String(), "Applied ") != 20 {
+	if !strings.HasPrefix(output.String(), "Applied V1__create_users_table.sql\n") || strings.Count(output.String(), "Applied ") != 21 {
 		t.Fatalf("unexpected output %q", output.String())
 	}
 	output.Reset()
@@ -86,7 +86,7 @@ func TestMigrateFreshDatabaseIsIdempotent(t *testing.T) {
 	}
 
 	rows := history(t, pool)
-	if len(rows) != 20 {
+	if len(rows) != 21 {
 		t.Fatalf("history = %v", rows)
 	}
 	for index, row := range rows {
@@ -110,7 +110,7 @@ func TestMigrateFreshDatabaseIsIdempotent(t *testing.T) {
 	}
 	want := []string{
 		"app_schema_migrations", "auth_refresh_tokens", "holiday_rules", "holiday_year_syncs", "holidays", "hour_justifications",
-		"mobile_biometric_credentials", "password_reset_tokens", "user_work_schedule_versions", "users", "work_logs",
+		"mobile_biometric_credentials", "password_reset_tokens", "user_work_schedule_versions", "users", "vacations", "work_logs",
 	}
 	if !reflect.DeepEqual(tables, want) {
 		t.Fatalf("tables = %v", tables)
@@ -145,7 +145,7 @@ func TestMigrateRunsConcurrentlyUnderTheAdvisoryLock(t *testing.T) {
 	if err := errors.Join(errs...); err != nil {
 		t.Fatal(err)
 	}
-	if rows := history(t, pool); len(rows) != 20 {
+	if rows := history(t, pool); len(rows) != 21 {
 		t.Fatalf("history = %v", rows)
 	}
 }
@@ -157,7 +157,7 @@ func TestMigrateContinuesADatabaseMigratedByTypeScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := database.MigrateWith(ctx, pool, migrations[:19], nil); err != nil {
+	if err := database.MigrateWith(ctx, pool, migrations[:20], nil); err != nil {
 		t.Fatal(err)
 	}
 	exec(t, pool, "UPDATE app_schema_migrations SET source = 'typescript'")
@@ -165,11 +165,11 @@ func TestMigrateContinuesADatabaseMigratedByTypeScript(t *testing.T) {
 	if err := database.Migrate(ctx, pool, &output); err != nil {
 		t.Fatal(err)
 	}
-	if output.String() != "Applied V20__add_hour_justifications.sql\n" {
+	if output.String() != "Applied V21__add_vacations.sql\n" {
 		t.Fatalf("output = %q", output.String())
 	}
 	rows := history(t, pool)
-	if rows[0].Source != "typescript" || rows[19] != (historyRow{Version: 20, Source: database.MigrationSource}) {
+	if rows[0].Source != "typescript" || rows[20] != (historyRow{Version: 21, Source: database.MigrationSource}) {
 		t.Fatalf("history = %v", rows)
 	}
 }
@@ -231,7 +231,7 @@ func TestMigrateAdoptsSuccessfulFlywayHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{
-		"DROP TABLE hour_justifications", "DROP TABLE holiday_rules", "DROP TABLE holiday_year_syncs", "DROP TABLE holidays",
+		"DROP TABLE vacations", "DROP TABLE hour_justifications", "DROP TABLE holiday_rules", "DROP TABLE holiday_year_syncs", "DROP TABLE holidays",
 		"DROP TABLE mobile_biometric_credentials", "DROP TABLE auth_refresh_tokens", "DROP TABLE password_reset_tokens",
 		"ALTER TABLE users DROP COLUMN hour_bank_minutes", "ALTER TABLE users DROP COLUMN deactivated_at",
 		"DROP TABLE user_work_schedule_versions",
@@ -247,7 +247,7 @@ func TestMigrateAdoptsSuccessfulFlywayHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := history(t, pool)
-	if len(rows) != 20 {
+	if len(rows) != 21 {
 		t.Fatalf("history = %v", rows)
 	}
 	for _, row := range rows[:11] {
@@ -255,8 +255,8 @@ func TestMigrateAdoptsSuccessfulFlywayHistory(t *testing.T) {
 			t.Fatalf("adopted row %+v", row)
 		}
 	}
-	if rows[19] != (historyRow{Version: 20, Source: database.MigrationSource}) {
-		t.Fatalf("last row %+v", rows[19])
+	if rows[20] != (historyRow{Version: 21, Source: database.MigrationSource}) {
+		t.Fatalf("last row %+v", rows[20])
 	}
 }
 
@@ -394,5 +394,44 @@ func TestHourJustificationsAllowOneActiveRequestPerUserAndDate(t *testing.T) {
 	}
 	if err := insert("10000000-0000-0000-0000-000000000004", "REJECTED"); err != nil {
 		t.Fatalf("a second rejected one must be allowed: %v", err)
+	}
+}
+
+func TestVacationsRejectOverlappingActivePeriodsOfTheSameUser(t *testing.T) {
+	pool := freshDatabase(t, "vacations")
+	ctx := context.Background()
+	if err := database.Migrate(ctx, pool, nil); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, pool, `INSERT INTO users(id, name, email, password_hash) VALUES
+		('00000000-0000-0000-0000-000000000001', 'Ana', 'ana@example.com', 'hash'),
+		('00000000-0000-0000-0000-000000000002', 'Bia', 'bia@example.com', 'hash')`)
+	insert := func(id, userID, start, end, status string) error {
+		decided, by := "NULL", "NULL"
+		if status == "APPROVED" {
+			decided, by = "NOW()", "'"+userID+"'"
+		}
+		_, err := pool.Exec(ctx, `INSERT INTO vacations (id, user_id, start_date, end_date, status, decided_by_id, decided_at)
+			VALUES ($1, $2, $3, $4, $5, `+by+`, `+decided+`)`, id, userID, start, end, status)
+		return err
+	}
+	const ana, bia = "00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002"
+	if err := insert("20000000-0000-0000-0000-000000000001", ana, "2026-08-10", "2026-08-20", "APPROVED"); err != nil {
+		t.Fatalf("first period: %v", err)
+	}
+	if err := insert("20000000-0000-0000-0000-000000000002", ana, "2026-08-15", "2026-08-25", "PENDING"); err == nil {
+		t.Fatal("an overlapping active period of the same user must violate the exclusion constraint")
+	}
+	if err := insert("20000000-0000-0000-0000-000000000003", ana, "2026-08-21", "2026-08-30", "PENDING"); err != nil {
+		t.Fatalf("an adjacent period must be allowed: %v", err)
+	}
+	if err := insert("20000000-0000-0000-0000-000000000004", bia, "2026-08-15", "2026-08-25", "PENDING"); err != nil {
+		t.Fatalf("another user may overlap: %v", err)
+	}
+	if err := insert("20000000-0000-0000-0000-000000000005", ana, "2026-08-15", "2026-08-25", "CANCELLED"); err != nil {
+		t.Fatalf("a cancelled period must not block: %v", err)
+	}
+	if err := insert("20000000-0000-0000-0000-000000000006", ana, "2026-08-30", "2026-08-01", "PENDING"); err == nil {
+		t.Fatal("end before start must violate the check")
 	}
 }
