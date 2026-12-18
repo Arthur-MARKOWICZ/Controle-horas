@@ -63,18 +63,22 @@ const (
 	KindHoliday  HolidayDayKind = "HOLIDAY"
 	KindObserved HolidayDayKind = "OBSERVED"
 	KindBridge   HolidayDayKind = "BRIDGE"
+	// KindVacation is a day off of one user because of approved vacation, not a holiday.
+	KindVacation HolidayDayKind = "VACATION"
 )
 
-var HolidayDayKinds = []HolidayDayKind{KindHoliday, KindObserved, KindBridge}
+var HolidayDayKinds = []HolidayDayKind{KindHoliday, KindObserved, KindBridge, KindVacation}
 
 type HolidaySource string
 
 const (
 	SourceNager  HolidaySource = "NAGER"
 	SourceManual HolidaySource = "MANUAL"
+	// SourceVacation marks a calendar day that comes from a vacation, not from the holiday catalogue.
+	SourceVacation HolidaySource = "VACATION"
 )
 
-var HolidaySources = []HolidaySource{SourceNager, SourceManual}
+var HolidaySources = []HolidaySource{SourceNager, SourceManual, SourceVacation}
 
 // Holiday — Date is a civil date "YYYY-MM-DD".
 type Holiday struct {

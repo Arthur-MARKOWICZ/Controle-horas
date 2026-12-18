@@ -245,9 +245,8 @@ versao 4
 - criar estera de ci/cd
 - deploy automatico
 - prepara o deploy
-    - front : cloudflare
-    - back: render
-    - banco: neon postgres
+    - front + back: VPS Hostinger (Compose + Nginx)
+    - banco: PostgreSQL no Compose
 ---
 
 # Estrutura Esperada

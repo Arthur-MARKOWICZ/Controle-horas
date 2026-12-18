@@ -16,11 +16,13 @@ import (
 	"controle-horas/backend-go/internal/domain"
 	"controle-horas/backend-go/internal/files"
 	"controle-horas/backend-go/internal/history"
+	"controle-horas/backend-go/internal/holidaycal"
 	"controle-horas/backend-go/internal/holidays"
 	"controle-horas/backend-go/internal/justifications"
 	"controle-horas/backend-go/internal/mail"
 	"controle-horas/backend-go/internal/timeutil"
 	"controle-horas/backend-go/internal/users"
+	"controle-horas/backend-go/internal/vacations"
 	"controle-horas/backend-go/internal/worklogs"
 )
 
@@ -64,6 +66,7 @@ type Server struct {
 	workLogs       *worklogs.Service
 	history        *history.Service
 	justifications *justifications.Service
+	vacations      *vacations.Service
 	files          *files.Service
 	holidays       *holidays.Service
 	logger         *slog.Logger
@@ -118,9 +121,14 @@ func New(cfg config.Config, pool *pgxpool.Pool, options Options) (*Server, error
 	holidayService := holidays.NewService(holidayRepo, userRepo, userService, organizations, holidaySync, holidayCountryCode)
 
 	workTime := worklogs.NewWorkTime(timeutil.SaoPaulo)
-	workLogService := worklogs.NewService(workLogRepo, workTime, clk, holidayService)
-	historyService := history.NewService(workLogRepo, workTime, clk, holidayService)
-	justificationService := justifications.NewService(justifications.NewRepository(pool), userService, workLogRepo, workTime, holidayService, clk)
+	// Approved vacations are days off of one user, so every calculation sees them next to the holidays.
+	vacationService := vacations.NewService(vacations.NewRepository(pool), userService, clk, timeutil.SaoPaulo)
+	holidayService.ShowAlso(vacationService)
+	daysOff := holidaycal.Merge(holidayService, vacationService)
+
+	workLogService := worklogs.NewService(workLogRepo, workTime, clk, daysOff)
+	historyService := history.NewService(workLogRepo, workTime, clk, daysOff)
+	justificationService := justifications.NewService(justifications.NewRepository(pool), userService, workLogRepo, workTime, daysOff, clk)
 	fileService := files.NewService(userRepo, userService, workLogRepo, historyService, workTime.Location())
 
 	now := func() time.Time { return clk.Now() }
@@ -132,6 +140,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, options Options) (*Server, error
 		workLogs:       workLogService,
 		history:        historyService,
 		justifications: justificationService,
+		vacations:      vacationService,
 		files:          fileService,
 		holidays:       holidayService,
 		logger:         logger,
@@ -158,6 +167,7 @@ func (s *Server) mux() http.Handler {
 	s.registerWorkLogs(mux)
 	s.registerHistory(mux)
 	s.registerJustifications(mux)
+	s.registerVacations(mux)
 	s.registerHolidays(mux)
 	s.registerFiles(mux)
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

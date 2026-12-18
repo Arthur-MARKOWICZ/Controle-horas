@@ -15,6 +15,7 @@ const ScheduleSettingsPage = lazy(() => import('../pages/ScheduleSettings/Schedu
 const WorkLogAdjustmentsPage = lazy(() => import('../pages/WorkLogAdjustments/WorkLogAdjustmentsPage'))
 const OutsideScheduleWorkDaysPage = lazy(() => import('../pages/OutsideScheduleWorkDays/OutsideScheduleWorkDaysPage'))
 const JustificationsPage = lazy(() => import('../pages/Justifications/JustificationsPage'))
+const VacationsPage = lazy(() => import('../pages/Vacations/VacationsPage'))
 const HolidaysPage = lazy(() => import('../pages/Holidays/HolidaysPage'))
 const HolidayRulesPage = lazy(() => import('../pages/HolidayRules/HolidayRulesPage'))
 const AccountPage = lazy(() => import('../pages/Account/AccountPage'))
@@ -37,6 +38,7 @@ function AppRoutes() {
       <Route path="/" element={<DashboardPage />} />
       <Route path="/history" element={<HistoryPage />} />
       <Route path="/justifications" element={<JustificationsPage />} />
+      <Route path="/vacations" element={<VacationsPage />} />
       <Route path="/holidays" element={<HolidaysPage />} />
       <Route path="/settings/schedule" element={<ScheduleSettingsPage />} />
       <Route path="/settings/account" element={<AccountPage />} />

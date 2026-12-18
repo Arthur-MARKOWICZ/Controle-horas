@@ -91,7 +91,7 @@ func TestNewDBStartsEmpty(t *testing.T) {
 		t.Fatalf("users = %d, %v", count, err)
 	}
 	var migrations int
-	if err := db.QueryRow(context.Background(), "SELECT COUNT(*) FROM app_schema_migrations").Scan(&migrations); err != nil || migrations != 20 {
+	if err := db.QueryRow(context.Background(), "SELECT COUNT(*) FROM app_schema_migrations").Scan(&migrations); err != nil || migrations != 21 {
 		t.Fatalf("migration history must survive a reset: %d, %v", migrations, err)
 	}
 }

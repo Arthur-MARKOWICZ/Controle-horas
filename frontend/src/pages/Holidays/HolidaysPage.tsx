@@ -17,6 +17,7 @@ const KIND_LABELS: Record<HolidayKind, string> = {
   HOLIDAY: 'Feriado',
   OBSERVED: 'Folga transferida',
   BRIDGE: 'Emenda',
+  VACATION: 'Férias',
 }
 
 const SCOPE_LABELS: Record<HolidayScope, string> = {
@@ -101,6 +102,8 @@ function HolidaysPage() {
     for (const day of days) grouped.set(day.date, [...(grouped.get(day.date) || []), day])
     return grouped
   }, [days])
+  // Vacations share the calendar but are not holidays: they have no rule to configure or remove.
+  const holidayDays = useMemo(() => days.filter((day) => day.kind !== 'VACATION'), [days])
   const daysOff = useMemo(() => days.filter((day) => day.dayOff), [days])
   const cells = useMemo(() => monthCells(month), [month])
 
@@ -214,8 +217,8 @@ function HolidaysPage() {
     <section className={ui.panel}>
       <div className={ui.panelHeader}><h2 className={ui.panelTitle}>Feriados do mês</h2></div>
       {loading && <p className={ui.empty}>Carregando...</p>}
-      {!loading && days.length === 0 && <p className={ui.empty}>Nenhum feriado encontrado neste mês.</p>}
-      {days.length > 0 && <div className={ui.tableWrap}>
+      {!loading && holidayDays.length === 0 && <p className={ui.empty}>Nenhum feriado encontrado neste mês.</p>}
+      {holidayDays.length > 0 && <div className={ui.tableWrap}>
         <table className={ui.table}>
           <thead>
             <tr>
@@ -227,7 +230,7 @@ function HolidaysPage() {
             </tr>
           </thead>
           <tbody>
-            {days.map((day) => <tr key={`${day.holidayId}-${day.kind}-${day.date}`}>
+            {holidayDays.map((day) => <tr key={`${day.holidayId}-${day.kind}-${day.date}`}>
               <td className={ui.duration}>{formatShortDate(day.date)}</td>
               <td>
                 <span className={styles.name}>{day.name}</span>
@@ -265,7 +268,7 @@ function HolidaysPage() {
     <section className={ui.panel}>
       <div className={ui.panelHeader}><h2 className={ui.panelTitle}>Dias de folga</h2></div>
       {daysOff.length === 0
-        ? <p className={ui.empty}>Nenhum dia de folga por feriado neste mês.</p>
+        ? <p className={ui.empty}>Nenhum dia de folga neste mês.</p>
         : <div className={ui.tableWrap}>
           <table className={ui.table}>
             <thead>

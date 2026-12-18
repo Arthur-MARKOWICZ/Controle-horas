@@ -6,6 +6,7 @@ import styles from './TimeCardTable.module.css'
 const PENDING_TIME = '--:--'
 
 function holidayLabel(holiday: HolidayDay): string {
+  if (holiday.kind === 'VACATION') return 'Férias'
   if (holiday.kind === 'BRIDGE') return 'Emenda'
   if (holiday.kind === 'OBSERVED') return 'Folga transferida'
   return holiday.dayOff ? 'Feriado' : 'Feriado trabalhado normalmente'

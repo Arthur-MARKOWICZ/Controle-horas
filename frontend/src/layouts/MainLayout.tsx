@@ -25,6 +25,7 @@ function MainLayout({ children }: { children: ReactNode }) {
     { to: '/', label: 'Painel', end: true, visible: true },
     { to: '/history', label: 'Histórico', visible: true },
     { to: '/justifications', label: 'Justificativas', visible: true },
+    { to: '/vacations', label: 'Férias', visible: true },
     { to: '/holidays', label: 'Feriados', visible: true },
     { to: '/settings/work-logs', label: 'Ajustes de ponto', visible: canManageUsers },
     { to: '/import', label: 'Importação', visible: isAdmin },

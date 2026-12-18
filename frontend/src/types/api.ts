@@ -37,6 +37,12 @@ export interface Justification {
   decidedById: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string
 }
 export interface JustificationPayload { date: string; text: string; requestedMinutes: number }
+export type VacationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+export interface Vacation {
+  id: string; userId: string; userName: string; startDate: string; endDate: string; note: string | null
+  status: VacationStatus; decidedById: string | null; decidedAt: string | null; decisionNote: string | null; createdAt: string
+}
+export interface VacationPayload { startDate: string; endDate: string; note?: string }
 export interface HourBankRecalculation { previousHourBankMinutes: number; hourBankMinutes: number }
 export interface ManagedUser extends CurrentUser {
   managerId: string | null; managerName: string | null; createdById: string | null
@@ -50,8 +56,8 @@ export interface SchedulePayload {
 }
 
 export type HolidayScope = 'NATIONAL' | 'SUBDIVISION' | 'MUNICIPAL' | 'COMPANY'
-export type HolidaySource = 'NAGER' | 'MANUAL'
-export type HolidayKind = 'HOLIDAY' | 'OBSERVED' | 'BRIDGE'
+export type HolidaySource = 'NAGER' | 'MANUAL' | 'VACATION'
+export type HolidayKind = 'HOLIDAY' | 'OBSERVED' | 'BRIDGE' | 'VACATION'
 export interface HolidayDay {
   holidayId: string; date: string; holidayDate: string; name: string; scope: HolidayScope
   source: HolidaySource; subdivisionCode: string | null; dayOff: boolean

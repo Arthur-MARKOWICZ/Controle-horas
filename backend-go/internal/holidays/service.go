@@ -117,6 +117,7 @@ type Service struct {
 	organizations OrganizationRoots
 	sync          YearSyncer
 	countryCode   string
+	extraDays     holidaycal.Source
 }
 
 var _ holidaycal.Source = (*Service)(nil)
@@ -124,6 +125,10 @@ var _ holidaycal.Source = (*Service)(nil)
 func NewService(store Store, team TeamLister, access AccessChecker, organizations OrganizationRoots, sync YearSyncer, countryCode string) *Service {
 	return &Service{store: store, team: team, access: access, organizations: organizations, sync: sync, countryCode: countryCode}
 }
+
+// ShowAlso adds another source of days off (vacations) to the calendar returned by Calendar, so the
+// user sees them next to the holidays. The balance calculation merges its sources at the composition root.
+func (s *Service) ShowAlso(source holidaycal.Source) { s.extraDays = source }
 
 // CalendarFor is the calendar used by the balance calculation (holidaycal.Source).
 //
@@ -149,7 +154,11 @@ func (s *Service) Calendar(ctx context.Context, user domain.User, startDate, end
 	if err := s.sync.EnsureYears(ctx, yearsBetween(startDate, endDate), s.countryCode); err != nil {
 		return domain.HolidayCalendarResponse{}, err
 	}
-	calendar, err := s.CalendarFor(ctx, user, startDate, endDate)
+	var source holidaycal.Source = s
+	if s.extraDays != nil {
+		source = holidaycal.Merge(s, s.extraDays)
+	}
+	calendar, err := source.CalendarFor(ctx, user, startDate, endDate)
 	if err != nil {
 		return domain.HolidayCalendarResponse{}, err
 	}

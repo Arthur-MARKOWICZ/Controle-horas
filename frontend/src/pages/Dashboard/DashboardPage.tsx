@@ -36,6 +36,7 @@ function resolveStatusLabel(workLog: WorkLog) {
 }
 
 function holidayNotice(holiday: HolidayDay): string {
+  if (holiday.kind === 'VACATION') return '— férias: hoje não há carga de trabalho prevista.'
   if (holiday.kind === 'BRIDGE') return '— emenda de feriado: hoje não há carga de trabalho prevista.'
   if (holiday.kind === 'OBSERVED') return '— folga transferida deste feriado: hoje não há carga de trabalho prevista.'
   return holiday.dayOff
